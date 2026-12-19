@@ -191,14 +191,17 @@
   function scheduleContext() {
     clearTimeout(contextTimer);
     contextTimer = setTimeout(() => {
-      let total = 0, n = 0, mine = 0, theirs = 0;
+      // Running totals, in page order. Each reply has the AI read everything before it again, so
+      // "re-read" adds up the conversation's length at every reply.
+      let total = 0, n = 0, mine = 0, theirs = 0, replies = 0, reread = 0, biggest = 0, lastReply = 0;
       for (const node of liveNodes) {
         const t = tracked.get(node);
         if (!t?.tokens) continue;
+        if (t.role !== 'user') { reread += total; replies += 1; lastReply = t.tokens; theirs += t.tokens; } else mine += t.tokens;
         total += t.tokens; n += 1;
-        if (t.role === 'user') mine += t.tokens; else theirs += t.tokens;
+        if (t.tokens > biggest) biggest = t.tokens;
       }
-      pill.chatTokens(total, { mine, theirs, messages: n });
+      pill.chatTokens(total, { mine, theirs, messages: n, replies, reread, biggest, lastReply });
       if (total !== lastContext && chat) {
         lastContext = total;
         send({ type: 'tok:context', chatId: chat, title: title(), tokens: total, messages: n });
@@ -594,10 +597,26 @@
       .seg button.on { background: var(--chip-on, color-mix(in srgb, currentColor 16%, transparent)); color: currentColor; }
       .qall { justify-content: flex-start; font-size: 12px; padding: 2px 0; }
       .qall:hover { background: none; text-decoration: underline; }
-      .chip { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; padding: 5px 12px; border-radius: 999px;
+      .topbox { display: grid; justify-items: center; gap: 6px; }
+      .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 5px 12px 5px 10px; border-radius: 999px; color: currentColor;
               background: color-mix(in srgb, currentColor 7%, var(--chip-bg, transparent)); box-shadow: 0 0 0 1px var(--track); }
+      .chip:hover { background: color-mix(in srgb, currentColor 11%, var(--chip-bg, transparent)); }
+      .warn > .chip, .topbox.warn .chip { box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 70%, transparent); }
+      .topbox.danger .chip { box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 75%, transparent); }
       .chip .big { font-weight: 600; }
-      .chip .sep { width: 1px; height: 10px; background: var(--track); margin: 0 4px; align-self: center; }
+      .chip .sep { width: 1px; height: 10px; background: var(--track); margin: 0 4px; }
+      .flag { padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 500; }
+      .flag.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 15%, transparent); }
+      .flag.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 15%, transparent); }
+      .card { width: min(520px, 90vw); box-sizing: border-box; padding: 14px 16px; border-radius: 14px; display: grid; gap: 14px;
+              background: var(--chip-bg, Canvas); box-shadow: 0 0 0 1px var(--track), 0 16px 40px -16px rgba(0, 0, 0, .55); }
+      .sec .h { font-weight: 600; margin-bottom: 6px; }
+      .kv { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; }
+      .kv + .kv { border-top: 1px solid var(--hover); }
+      p.warn { margin: 0; padding: 8px 10px; border-radius: 8px; line-height: 1.45; }
+      p.warn.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+      p.warn.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+      .fine { margin: 0; font-size: 11.5px; line-height: 1.45; }
       @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
     `;
     const docks = { bar: null, side: null };
@@ -738,10 +757,11 @@
       };
       const where = P.show === false ? 'off' : P.placement === 'floating' ? 'floating' : 'composer';
       q.append(
-        choose('Show limits', where, [['composer', 'Message box'], ['floating', 'Pill'], ['off', 'Off']],
+        choose('Limits on the page', where, [['composer', 'Message box'], ['floating', 'Pill'], ['off', 'Off']],
           (v) => apply(v === 'off' ? { show: false } : { show: true, placement: v })),
         choose('Tokens at the top of each chat', P.topMeter === false ? 'off' : 'on', [['on', 'On'], ['off', 'Off']], (v) => apply({ topMeter: v === 'on' })),
       );
+      q.append(el('p', 'fine muted', 'This section and these options stay here whatever you pick.'));
       const all = el('button', 'qall', 'All settings');
       all.type = 'button';
       all.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); send({ type: 'tp:open', what: 'settings' }); });
@@ -756,9 +776,11 @@
     const EXACT = provider === 'chatgpt';
     const AI_NAME = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', grok: 'Grok', perplexity: 'Perplexity', deepseek: 'DeepSeek', mistral: 'Le Chat', copilot: 'Copilot' }[provider] || 'Replies';
     const full = (n) => Math.round(n).toLocaleString();
+    let topOpen = false;
+    const ago2 = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
     function placeTop() {
       const P = state?.pill || {};
-      const want = state && P.show !== false && P.topMeter !== false && adapter.onChat() && chatTotal > 0 && !(P.hideOn || []).includes(provider);
+      const want = state && P.topMeter !== false && adapter.onChat() && chatTotal > 0 && !(P.hideOn || []).includes(provider);
       if (!want) { if (top?.host.isConnected) top.host.remove(); return; }
       if (!top) {
         top = dockHost('tokenpulse-top');
@@ -772,16 +794,62 @@
       const { wrap } = top;
       wrap.dataset.theme = (look?.dark ?? darkAt(document.body)) ? 'dark' : 'light';
       wrap.style.setProperty('--chip-bg', `rgb(${(look?.bg || [255, 255, 255]).slice(0, 3).join(' ')})`);
-      const chip = el('div', 'chip');
-      const exact = EXACT ? '' : '~';
-      chip.title = `${full(chatTotal)} tokens in this conversation so far, ${EXACT ? 'counted with the same tokenizer ChatGPT uses' : 'estimated with OpenAI\'s o200k tokenizer, since this AI\'s tokenizer is not public'}. Only text on the page is counted: files, images, web results and hidden reasoning are not.`;
-      chip.append(el('span', 'big num', `${exact}${full(chatTotal)}`), el('span', 'muted', 'tokens in this chat'));
-      if (chatParts) {
-        chip.append(el('span', 'sep'), el('span', 'muted', 'You'), el('span', 'num', `${exact}${full(chatParts.mine)}`),
-          el('span', 'muted', AI_NAME), el('span', 'num', `${exact}${full(chatParts.theirs)}`),
-          el('span', 'muted num', `${chatParts.messages} messages`));
+      wrap.replaceChildren(topContent());
+    }
+
+    function topContent() {
+      const x = EXACT ? '' : '~';
+      const c = chatParts || { mine: 0, theirs: chatTotal, messages: 0, replies: 0, reread: 0, biggest: 0, lastReply: 0 };
+      const at = state.longChatAt;
+      const level = at && chatTotal >= at * 2 ? 'danger' : at && chatTotal >= at ? 'warn' : 'ok';
+      const ses = state.session;
+      const box = el('div', `topbox ${level}${topOpen ? ' open' : ''}`);
+
+      const chip = el('button', 'chip');
+      chip.type = 'button';
+      chip.setAttribute('aria-expanded', String(topOpen));
+      chip.title = topOpen ? 'Hide details' : 'Show details for this chat and your session';
+      chip.append(mark(), el('span', 'big num', `${x}${full(chatTotal)}`), el('span', 'muted', 'tokens in this chat'));
+      if (c.reread > 0) chip.append(el('span', 'sep'), el('span', 'muted', 're-read'), el('span', 'num', `${x}${full(c.reread)}`));
+      if (ses) chip.append(el('span', 'sep'), el('span', 'muted', 'Session'), el('span', `num pct ${ses.percent >= 90 ? 'danger' : ses.percent >= 75 ? 'warn' : 'ok'}`, `${Math.round(ses.percent)}%`), ses.resetsAt ? el('span', 'muted num', `${left(ses.resetsAt)} left`) : '');
+      if (level !== 'ok') chip.append(el('span', `flag ${level}`, level === 'danger' ? 'Very long chat' : 'Long chat'));
+      chip.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); topOpen = !topOpen; placeTop(); });
+      box.append(chip);
+      if (!topOpen) return box;
+
+      const card = el('div', 'card');
+      const kv = (k, v, note) => { const row = el('div', 'kv'); row.append(el('span', 'muted', k), el('span', 'num', v)); if (note) row.title = note; return row; };
+      const sec = (title, ...kids) => { const s2 = el('div', 'sec'); s2.append(el('div', 'h', title), ...kids.filter(Boolean)); return s2; };
+
+      if (level !== 'ok') {
+        const w = el('p', `warn ${level}`);
+        w.textContent = `This chat is ${x}${full(chatTotal)} tokens. Every reply makes ${AI_NAME} read all of it again, so each message now costs more of your limit than at the start. Starting a new chat with a short summary of where you are goes much further.`;
+        card.append(w);
       }
-      wrap.replaceChildren(chip);
+      card.append(sec('This chat',
+        kv('Total on the page', `${x}${full(chatTotal)}`),
+        kv('You', `${x}${full(c.mine)}`),
+        kv(AI_NAME, `${x}${full(c.theirs)}`),
+        kv('Messages', `${c.messages} (${c.replies} ${c.replies === 1 ? 'reply' : 'replies'})`),
+        c.biggest ? kv('Biggest message', `${x}${full(c.biggest)}`) : null,
+        c.lastReply ? kv('Last reply', `${x}${full(c.lastReply)}`) : null,
+        kv('Re-read so far', `${x}${full(c.reread)}`, `Each reply makes ${AI_NAME} read the whole conversation before it again. This adds up the conversation's length at every reply.`),
+        kv('Next reply re-reads', `${x}${full(chatTotal)}`)));
+      if (ses) {
+        const rows = [kv('Used', `${Math.round(ses.percent)}%`)];
+        if (ses.resetsAt) rows.push(kv('Resets', `${clock(ses.resetsAt)} (${left(ses.resetsAt)})`));
+        if (Number.isFinite(ses.ratePerHour) && ses.ratePerHour > 0) rows.push(kv('Recent pace', `${Math.round(ses.ratePerHour * 10) / 10}% an hour`));
+        rows.push(kv('Forecast', ses.fullAt ? `full around ${clock(ses.fullAt)}, before it resets` : Number.isFinite(ses.ratePerHour) ? 'lasts until it resets' : 'needs a few more readings'));
+        if (ses.lastReply) rows.push(kv('Last measured reply', `${Math.round(ses.lastReply.session * 10) / 10}% of the session, ${ago2(ses.lastReply.at)}`));
+        if (ses.tokens !== null) rows.push(kv('Claude chats this session', `~${full(ses.tokens)} tokens`, `Counted on the page since about ${clock(ses.since)}, across your Claude chats.`));
+        card.append(sec('Claude session (5 hours)', ...rows));
+      }
+      if (state.today?.all > 0) card.append(sec('Today', kv('All your AI chats', `${full(state.today.all)} tokens`)));
+      card.append(el('p', 'fine muted', EXACT
+        ? 'Counted with the tokenizer ChatGPT uses, from the text on the page. Files, images, web results and hidden reasoning are not on the page, so they are not counted.'
+        : `~ means estimated with OpenAI's o200k tokenizer, since ${AI_NAME}'s is not public. Files, images, web results and hidden reasoning are not on the page, so they are not counted.${ses ? ' Session figures come from claude.ai itself.' : ''}`));
+      box.append(card);
+      return box;
     }
 
     // A heading that folds the section, then one compact row per limit.
@@ -861,7 +929,8 @@
         docked = true;
       } else if (docks.bar?.host.isConnected) docks.bar.host.remove();
       // Section in the left panel
-      const anchor = !off && P.sidebar !== false ? adapter.navAnchor?.() : null;
+      // The left-panel section stays whatever "Show limits" is set to: it holds the controls to change it.
+      const anchor = P.sidebar !== false ? adapter.navAnchor?.() : null;
       const hasData = true;
       if (anchor && hasData) {
         if (!docks.side) docks.side = dockHost('tokenpulse-side');
@@ -884,7 +953,7 @@
       const P = state.pill || {};
       const off = P.show === false || (P.hideOn || []).includes(provider);
       const barGone = P.placement !== 'floating' && !off && !docks.bar?.host.isConnected;
-      const sideGone = P.sidebar !== false && !off && !docks.side?.host.isConnected;
+      const sideGone = P.sidebar !== false && !docks.side?.host.isConnected;
       if (!barGone && !sideGone) { placeTop(); return; }
       const docked = drawDocks(off);
       if (docked !== lastDocked) { lastDocked = docked; render(); }

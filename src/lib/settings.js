@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS = {
     peakEnd: true,
     quiet: { on: false, start: 1380, end: 420 }, // no notifications 23:00 to 07:00
     leftover: { on: true, hours: 12, below: 50 }, // a weekly limit resets soon with most of it unused
+    longChat: { on: true, at: 100000 },             // a chat passes this many tokens on the page
     status: false,            // an AI service reports an outage (needs the status permission)
   },
   status: { on: false },      // check status.claude.com and status.openai.com
@@ -155,6 +156,7 @@ export function normalize(input) {
     below: clampInt(n.leftover?.below, 5, 95, d.notify.leftover.below),
   };
   out.notify.status = n.status === true;
+  out.notify.longChat = { on: n.longChat?.on !== false, at: [50000, 100000, 150000, 200000, 300000].includes(n.longChat?.at) ? n.longChat.at : d.notify.longChat.at };
   out.status = { on: i.status?.on === true };
   const money = (v) => (Number.isFinite(+v) && +v >= 0 && +v < 10000 ? Math.round(+v * 10000) / 10000 : 0);
   out.cost = {

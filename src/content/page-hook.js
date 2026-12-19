@@ -97,3 +97,9 @@
     return result;
   };
 })();
+
+// Every fetch on the page passes through the wrapper above, so when a site's own security policy
+// blocks one of its own trackers (grok.com does this constantly), Chrome lists that block under
+// TokenPulse on chrome://extensions. Naming this script keeps those page errors on the page,
+// where they belong; DevTools still shows them coming from "tokenpulse-page-hook.js".
+//# sourceURL=tokenpulse-page-hook.js

@@ -10,7 +10,7 @@ import { fire } from './notify.js';
 import { vet } from './validate.js';
 import { normalize } from '../lib/settings.js';
 import { PROVIDERS, byId } from '../lib/providers.js';
-import { primaryLimit, findLimit, elapsedPct, level, HOUR, WEEK } from '../lib/usage.js';
+import { primaryLimit, findLimit, elapsedPct, level, burnRate, projectFull, HOUR, WEEK } from '../lib/usage.js';
 import { paceStatus, budgetPace, dayElapsed } from '../lib/pace.js';
 import { peakNow } from '../lib/peak.js';
 
@@ -38,7 +38,21 @@ async function enabledProviders() {
   return PROVIDERS.filter((p) => p.matches.every((m) => origins.includes(m))).map((p) => p.id);
 }
 
-async function registerProvider(id) {
+// Registration changes run one at a time. Enabling a site from the settings page also fires
+// chrome.permissions.onAdded, and two overlapping registrations used to fail with
+// "Duplicate script ID".
+let regQueue = Promise.resolve();
+function serial(fn) {
+  const run = regQueue.then(fn, fn);
+  regQueue = run.catch(() => {});
+  return run;
+}
+
+function registerProvider(id) { return serial(() => registerNow(id)); }
+function unregisterProvider(id) { return serial(() => unregisterNow(id)); }
+function syncRegistrations() { return serial(syncNow); }
+
+async function registerNow(id) {
   const p = byId(id);
   if (!p) return;
   const scripts = [];
@@ -47,9 +61,15 @@ async function registerProvider(id) {
   }
   scripts.push({ id: `tp-${id}`, matches: p.matches, js: ['src/content/adapters.js', 'src/content/content.js'], runAt: 'document_idle', allFrames: false, persistAcrossSessions: true });
   const ids = scripts.map((s) => s.id);
-  const existing = await chrome.scripting.getRegisteredContentScripts({ ids });
-  if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: existing.map((s) => s.id) });
-  await chrome.scripting.registerContentScripts(scripts);
+  await unregisterIds(ids);
+  try {
+    await chrome.scripting.registerContentScripts(scripts);
+  } catch (e) {
+    // Registered by another part of Chrome in the meantime: replace it once.
+    if (!/Duplicate script ID/i.test(String(e?.message || e))) throw e;
+    await unregisterIds(ids);
+    await chrome.scripting.registerContentScripts(scripts);
+  }
 
   // Start working in tabs that are already open, without a reload.
   for (const tab of await chrome.tabs.query({ url: p.matches })) {
@@ -60,28 +80,32 @@ async function registerProvider(id) {
   }
 }
 
-async function unregisterProvider(id) {
-  const ids = [`tp-${id}-hook`, `tp-${id}`];
+async function unregisterIds(ids) {
   const existing = await chrome.scripting.getRegisteredContentScripts({ ids });
-  if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: existing.map((s) => s.id) });
+  if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: existing.map((s) => s.id) }).catch(() => {});
 }
 
+function unregisterNow(id) { return unregisterIds([`tp-${id}-hook`, `tp-${id}`]); }
+
 // Keep registrations matching permissions, e.g. after the person removes access in Chrome's menu.
-async function syncRegistrations() {
+async function syncNow() {
   const on = await enabledProviders();
   for (const p of PROVIDERS) {
-    if (on.includes(p.id)) {
-      const reg = await chrome.scripting.getRegisteredContentScripts({ ids: [`tp-${p.id}`] });
-      if (!reg.length) await registerProvider(p.id);
-    } else {
-      await unregisterProvider(p.id);
-    }
+    try {
+      if (on.includes(p.id)) {
+        const want = NEEDS_HOOK.has(p.id) ? [`tp-${p.id}`, `tp-${p.id}-hook`] : [`tp-${p.id}`];
+        const reg = await chrome.scripting.getRegisteredContentScripts({ ids: want });
+        if (reg.length < want.length) await registerNow(p.id);
+      } else {
+        await unregisterNow(p.id);
+      }
+    } catch (e) { noteError('register ' + p.id, e); }
   }
   return on;
 }
 
-chrome.permissions.onRemoved.addListener(() => { syncRegistrations().then(changed); });
-chrome.permissions.onAdded.addListener(() => { syncRegistrations().then(changed); });
+chrome.permissions.onRemoved.addListener(() => { safely(async () => { await syncRegistrations(); changed(); }); });
+chrome.permissions.onAdded.addListener(() => { safely(async () => { await syncRegistrations(); changed(); }); });
 
 // ---------- state for the interface ----------
 
@@ -111,7 +135,7 @@ function round(n) { return Math.round(n * 10) / 10; }
 // What the pill on one site shows. Computed here so the content script needs no logic or storage.
 async function pillState(provider) {
   const s = await getSettings();
-  const state = { provider, pill: { ...s.pill }, theme: s.theme, numbers: s.numbers, limits: [], peak: null, today: null, budget: null, context: byId(provider)?.context || null };
+  const state = { provider, longChatAt: s.notify.longChat.on ? s.notify.longChat.at : null, pill: { ...s.pill }, theme: s.theme, numbers: s.numbers, limits: [], peak: null, today: null, budget: null, context: byId(provider)?.context || null };
   const now = Date.now();
 
   if (provider === 'claude') {
@@ -123,6 +147,29 @@ async function pillState(provider) {
       const e = elapsedPct(l, now);
       const serverPace = key === 'weekly' && l.key === 'weekly' && u.pace?.state ? { heads_up: 'ahead', limit_hit: 'done', on_track: 'ontrack' }[u.pace.state] : null;
       state.limits.push({ label: key === 'session' ? 'Session' : 'Week', title: l.label, percent: round(l.percent), elapsed: e, resetsAt: l.resetsAt, pace: serverPace || paceStatus(l.percent, e), level: level(l, u, now) });
+    }
+    // The current session in detail, for the bar at the top of each chat.
+    const ses = findLimit(u, 'session');
+    if (ses) {
+      const pts = (c.hist || []).filter((h) => Number.isFinite(h.session)).map((h) => ({ t: h.t, v: h.session }));
+      pts.push({ t: u.fetchedAt || now, v: ses.percent });
+      const rate = burnRate(pts, now);
+      const full = projectFull(ses, rate, now);
+      const start = ses.resetsAt ? ses.resetsAt - 5 * HOUR : null;
+      let tokens = null;
+      if (start && start < now) {
+        const hrs = await db.get('tok:hours', {});
+        const from = new Date(start); from.setMinutes(0, 0, 0);
+        const fromKey = `${localDay(from.getTime())}T${String(from.getHours()).padStart(2, '0')}`;
+        tokens = 0;
+        for (const [k, r] of Object.entries(hrs)) {
+          const [hk, prov] = k.split('|');
+          if (prov === 'claude' && hk >= fromKey) tokens += (r.in || 0) + (r.out || 0);
+        }
+        state.session = { percent: round(ses.percent), resetsAt: ses.resetsAt, ratePerHour: rate, fullAt: full?.beforeReset ? full.at : null, tokens, since: from.getTime() };
+      } else state.session = { percent: round(ses.percent), resetsAt: ses.resetsAt, ratePerHour: rate, fullAt: full?.beforeReset ? full.at : null, tokens: null, since: null };
+      const last = [...(c.turns || [])].reverse().find((t) => t.measured && Number.isFinite(t.session));
+      if (last) state.session.lastReply = { session: last.session, weekly: last.weekly, at: last.t };
     }
     // Every limit, for the bar in the message box and the section in the left panel.
     const sp = u?.pace?.state ? { heads_up: 'ahead', limit_hit: 'done', on_track: 'ontrack' }[u.pace.state] : null;
@@ -331,8 +378,14 @@ async function checkLeftover() {
 }
 
 // Run one piece of background work without letting its failure stop the rest.
-async function safely(fn) {
-  try { await fn(); } catch (e) { console.warn('TokenPulse:', e?.message || e); }
+// Failures are kept (last 20) for the diagnostics in settings, not printed to the console.
+async function safely(fn, where = '') {
+  try { await fn(); } catch (e) { noteError(where, e); }
+}
+
+function noteError(where, e) {
+  const entry = { at: Date.now(), where: String(where).slice(0, 60), message: String(e?.message || e).slice(0, 300) };
+  db.update('errors', (list) => [...(Array.isArray(list) ? list : []), entry].slice(-20), []).catch(() => {});
 }
 
 // ---------- peak hours ----------
@@ -420,7 +473,9 @@ async function ensurePoll() {
   else await chrome.alarms.clear('badge-rotate');
 }
 
-chrome.alarms.onAlarm.addListener(async (alarm) => {
+chrome.alarms.onAlarm.addListener((alarm) => { safely(() => onAlarm(alarm), 'alarm ' + alarm.name); });
+
+async function onAlarm(alarm) {
   const n = alarm.name;
   const on = await enabledProviders();
   if (n === 'poll') {
@@ -446,11 +501,11 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   } else if (n === 'daily') {
     await prune((await getSettings()).retentionDays);
   }
-});
+}
 
 chrome.notifications.onClicked.addListener((id) => {
-  chrome.notifications.clear(id);
-  chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/dashboard.html') });
+  chrome.notifications.clear(id).catch(() => {});
+  chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/dashboard.html') }).catch(() => {});
 });
 
 // ---------- messages ----------
@@ -485,9 +540,18 @@ async function handlePage(msg, v, sender) {
       if (r.counted) changed();
       return r;
     }
-    case 'tok:context':
+    case 'tok:context': {
       await setContext(p, msg);
+      const L = s.notify.longChat;
+      if (L.on && msg.chatId && msg.tokens >= L.at) {
+        const step = msg.tokens >= L.at * 2 ? 2 : 1;
+        const name = byId(p)?.name || 'AI';
+        await fire(s, `longchat|${p}|${msg.chatId}|${step}`,
+          `${step === 2 ? 'Very long' : 'Long'} ${name} chat: about ${Math.round(msg.tokens / 1000).toLocaleString()}k tokens`,
+          `${msg.title ? `"${String(msg.title).slice(0, 60)}". ` : ''}Each reply makes ${name} read the whole conversation again, so long chats use your limits faster. A new chat that starts with a short summary goes further.`);
+      }
       return { ok: true };
+    }
     case 'grok:limits':
       await recordGrok(msg.model, msg.kind, msg.data, s);
       await noteGrokModel(msg.model);
@@ -626,24 +690,24 @@ chrome.runtime.onConnectExternal?.addListener((port) => port.disconnect());
 
 // ---------- lifecycle ----------
 
-chrome.runtime.onInstalled.addListener(async (details) => {
-  if (!(await db.get('settings'))) await saveSettings({});
-  await scheduleRecap();
-  await ensurePoll();
-  await syncRegistrations();
-  await schedulePeakAlarms();
-  await updateBadge();
-  if (chrome.sidePanel?.setPanelBehavior) chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
-  if (details.reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html#welcome') });
+async function startUp() {
+  await safely(scheduleRecap, 'recap');
+  await safely(ensurePoll, 'poll');
+  await safely(syncRegistrations, 'register');
+  await safely(schedulePeakAlarms, 'peak');
+  await safely(updateBadge, 'badge');
+}
+
+chrome.runtime.onInstalled.addListener((details) => {
+  safely(async () => {
+    if (!(await db.get('settings'))) await saveSettings({});
+    await startUp();
+    if (chrome.sidePanel?.setPanelBehavior) chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
+    if (details.reason === 'install') await chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html#welcome') });
+  }, 'install');
 });
 
-chrome.runtime.onStartup.addListener(async () => {
-  await scheduleRecap();
-  await ensurePoll();
-  await syncRegistrations();
-  await schedulePeakAlarms();
-  await updateBadge();
-});
+chrome.runtime.onStartup.addListener(() => { safely(startUp, 'startup'); });
 
 claude.init({
   onChange: () => changed(),
