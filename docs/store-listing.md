@@ -5,7 +5,7 @@ The text and answers used for the Chrome Web Store, Microsoft Edge Add-ons and O
 ## Basics
 
 - **Name:** TokenPulse: AI Token Monitoring & Analytics
-- **Summary (132 characters max):** Real limits and token counts for Claude, ChatGPT, Gemini, Grok, Claude Code and Codex. Pace, peak hours and alerts, on-device.
+- **Summary (132 characters max, taken from the manifest's description):** See how much of your AI chat and coding limits you have used, your pace, and when each one resets. Private, on your device.
 - **Category:** Productivity (Chrome: Productivity > Tools; Edge: Productivity; Opera: Productivity)
 - **Language:** English
 - **Website:** https://github.com/aijacob/tokenpulse
@@ -16,40 +16,42 @@ The text and answers used for the Chrome Web Store, Microsoft Edge Add-ons and O
 
 ## Description
 
+Chrome Web Store rejected a version of this text that listed every supported AI by name ("excessive keywords"). Keep names to where a feature needs them; the full list of supported sites lives on the project page.
+
+```
 Know your AI limits before you hit them.
 
-TokenPulse shows the real usage limits that Claude, ChatGPT, Grok and Codex report for your account, counts the tokens in your chats on Claude, ChatGPT, Gemini, Grok, Perplexity, DeepSeek, Le Chat and Copilot, and tells you whether you're on pace to run out before each limit resets. Everything stays on your device.
+TokenPulse shows how much of your AI chat and coding assistant limits you have used, whether you are on pace to run out before each one resets, and how many tokens your conversations use. It works on the AI chat sites you choose to turn on, and everything stays on your device.
 
-On every AI site
-• A slim bar in the message box with each limit, its pace and a countdown to its reset, or a floating pill you can drag anywhere. Both take the site's own colours and follow it between light and dark.
-• A usage section in Claude's and ChatGPT's left panel with every limit, including per-model weekly ones. Fold it to one row, or switch between the bar, the pill and off from its options.
-• A token meter at the top of each chat: the chat's size, how much the AI has re-read so far, and, on Claude, your 5-hour session with its pace, forecast and replies left. It flags long chats and can notify you when one passes the size you choose.
-• On Claude, everything Claude reads each turn, not just the text on the page: files, images, tool results, earlier thinking and project knowledge, against the model's context window, with a warning at 75%.
-• A draft counter in the message box, and what the next turn would cost at API prices.
-• Copy or download any chat as Markdown, or download a hand-off file. Both work even after you run out of usage.
-• Switch AI for a task: send a chat to Claude, ChatGPT, Gemini, Grok and others for a second opinion, a check or anything you type, then bring the answer back in one click.
+In every chat
+• A slim bar in the message box with each limit, its pace and a countdown to the reset. It takes the site's own colours and follows it between light and dark.
+• A usage section in the site's left panel, which you can fold away or switch off.
+• A token meter at the top of each chat: its size, how much the AI has re-read so far, and a warning when a chat gets long enough to drain your limits.
+• A draft counter, so you see the size of a message before you send it.
 
-Pace and forecasts
-• Ahead of pace means you'll run out before the reset; behind pace means room to spare.
-• "At this rate you hit the limit around 8:30 PM, 2 h before it resets."
-• Daily and weekly token budgets measured against your active hours.
+For Claude
+• Your 5-hour session and weekly limits as claude.ai reports them, with a forecast and an estimate of replies left.
+• Everything Claude reads each turn, including files, images, tool results and project knowledge, measured against the model's context window, with a warning before it fills.
+• Claude's published peak hours, shown in your time zone, with an alert before they start.
 
-Peak hours, sourced
-Anthropic has published that Claude's 5-hour session limit runs out faster on weekdays from 05:00 to 11:00 Pacific time. TokenPulse shows that schedule in your time with its sources, warns you before it starts, and shows how much of your own use fell inside it. No other AI maker has published peak hours, so TokenPulse says so instead of guessing.
+Take a chat with you
+• Copy or download any chat as Markdown, or save a hand-off file that works even after you run out of usage.
+• Send a chat to another AI for a second opinion, a check or a task of your own, then bring the answer back in one click.
 
 Coding agents
-With the optional companion program, TokenPulse reads Claude Code, Codex and Gemini CLI usage from their local logs and shows what the same work would cost at API prices.
+With the optional companion program, TokenPulse reads your local coding agent logs and shows the tokens used and what the same work would cost at API prices.
 
 Dashboard and alerts
-A full dashboard with tokens per day, your busiest hours, heaviest chats, a breakdown by AI, a week of limit history and peak hours. Alerts at thresholds you choose, before peak hours, when a nearly unused weekly limit is about to reset, and on outages. A toolbar badge that can cycle through all your limits. Light and charcoal dark themes.
+Tokens per day, your busiest hours, your heaviest chats and a week of limit history. Alerts at the thresholds you choose, when you run ahead of pace, before a nearly unused weekly limit resets, and on service outages. Light and dark themes.
 
 Private by design
 • No account, server, analytics or tracking. Nothing is sent to the developer or anyone else.
-• Each AI site is off until you turn it on, and Chrome asks you to allow it.
-• It never stores your messages, replies, code, cookies or sign-in tokens, only numbers. Text is counted in memory and dropped.
-• Free and open source under the MIT licence: https://github.com/aijacob/tokenpulse
+• Each site stays off until you turn it on and Chrome asks you to allow it.
+• Message text is counted in memory and dropped. Only numbers and chat titles are kept, on your device.
+• Free and open source under the MIT licence. Supported sites and source code: https://github.com/aijacob/tokenpulse
 
-TokenPulse is an independent project by Old Port Solutions and is not affiliated with Anthropic, OpenAI, Google, xAI or any other AI company.
+TokenPulse is an independent project and is not affiliated with any AI company.
+```
 
 ## Single purpose
 
