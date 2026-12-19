@@ -41,13 +41,15 @@ const FROM_PAGE = {
   'tp:pill-pos': { x: num(0, 20000), y: num(0, 20000) },
   'tp:open': { what: oneOf('dashboard', 'settings') },
   'tp:side-collapse': { collapsed: bool },
+  'tp:transfer': { to: (v) => PROVIDER_IDS.includes(v), text: str(MAX_TEXT) },
+  'tp:pending': {},
   'tp:prefs': { placement: opt(oneOf('composer', 'floating')), show: opt(bool), topMeter: opt(bool) },
 };
 
 // Messages TokenPulse's own pages may send. They carry no web content.
 const FROM_EXTENSION = new Set([
   'ui:state', 'ui:refresh', 'ui:switch-org', 'ui:settings', 'ui:set-settings', 'ui:enable', 'ui:disable',
-  'ui:clear', 'ui:export', 'ui:dashboard', 'ui:open-side-panel', 'ui:agents-check',
+  'ui:clear', 'ui:export', 'ui:dashboard', 'ui:open-side-panel', 'ui:agents-check', 'ui:transfer',
 ]);
 
 function check(shape, msg) {

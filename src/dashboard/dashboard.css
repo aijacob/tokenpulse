@@ -203,3 +203,11 @@ td.share { white-space: nowrap; }
 .panel h3.sub { font-size: 13px; font-weight: 500; color: var(--muted); margin: 0 0 var(--s2); }
 .csub a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); }
 @media (max-width: 1000px) { .peakgrid { grid-template-columns: 1fr; } }
+
+/* Continue a chat on another AI */
+.moverow { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); margin-top: var(--s2); }
+.move { font: inherit; font-size: 12.5px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; height: 28px; padding: 0 8px; cursor: pointer; }
+.move:hover { border-color: var(--muted); }
+.move:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 1px; }
+.move:disabled { opacity: .6; cursor: progress; }
+.movestate { font-size: 12.5px; }

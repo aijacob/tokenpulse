@@ -214,8 +214,38 @@ function chatsPanel(st) {
         h('div', { class: 'ct' }, h('span', { class: 'ctitle' }, dot(`var(--p-${r.provider})`),
           url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, name) : h('span', { class: 't' }, name)),
         h('span', { class: 'cval num' }, r.total ? `${tokens(r.total, mode)} tokens` : `${pts(r.claudeSession)}% session`)),
-        h('div', { class: 'csub' }, sub));
+        h('div', { class: 'csub' }, sub),
+        url ? moveControl(st, r, name) : null);
     })) : h('p', { class: 'muted' }, 'Nothing yet.'));
+}
+
+// Continue a chat on another AI: TokenPulse reads it from its page (which uses none of the
+// account's usage, so it works after a limit is hit) and opens a new chat there with it typed in.
+const MOVE_TO = [['chatgpt', 'ChatGPT'], ['grok', 'Grok'], ['claude', 'Claude'], ['gemini', 'Gemini']];
+function moveControl(st, r, name) {
+  const status = h('span', { class: 'movestate muted', role: 'status' });
+  const pick = h('select', { class: 'move', 'aria-label': `Continue "${name}" in another AI`, onchange: async (e) => {
+    const to = e.target.value;
+    if (!to) return;
+    e.target.disabled = true;
+    status.textContent = 'Reading the chat…';
+    const res = await ask('ui:transfer', { provider: r.provider, chatId: r.chatId, to });
+    e.target.disabled = false;
+    e.target.value = '';
+    const toName = byId(to)?.name || to;
+    const left = res?.left ? ` ${res.left} older ${res.left === 1 ? 'message was' : 'messages were'} left out to fit.` : '';
+    if (res?.ok) status.textContent = `Opened ${toName} with ${res.n} ${res.n === 1 ? 'message' : 'messages'} in its message box.${left} Check it, then send.`;
+    else if (res?.off) {
+      const url = URL.createObjectURL(new Blob([res.text], { type: 'text/markdown;charset=utf-8' }));
+      const a = h('a', { href: url, download: `${String(res.title || name).replace(/[^\p{L}\p{N} _.-]+/gu, '').trim().slice(0, 60) || 'chat'} hand-off.md` });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      status.textContent = `TokenPulse is not turned on for ${toName}, so the hand-off was downloaded instead. Attach it to a new ${toName} chat.${left}`;
+    } else status.textContent = res?.reason || 'Could not move that chat.';
+  } },
+  h('option', { value: '' }, 'Continue in…'),
+  MOVE_TO.filter(([id]) => id !== r.provider).map(([id, label]) => h('option', { value: id }, label)));
+  return h('div', { class: 'moverow' }, pick, status);
 }
 
 function aiTable(st) {

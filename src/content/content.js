@@ -70,6 +70,7 @@
     if (msg?.type === 'tp:fetch') { doFetch(msg.requests).then(sendResponse); return true; }
     if (msg?.type === 'tp:state') pill.update(msg.state);
     if (msg?.type === 'tp:reply-cost') pill.replyCost(msg.session, msg.weekly);
+    if (msg?.type === 'tp:transcript') { sendResponse(pill.handoffFor()); return false; }
     return false;
   });
 
@@ -263,6 +264,12 @@
   setInterval(scan, 1200);
   scan();
   scheduleFull(2000);
+  // A conversation moved here from another AI waits in the service worker for this tab only.
+  // Ask once the message box is on the page, so a half-loaded page never collects it.
+  (function collect(tries = 0) {
+    if (!adapter.composerInput?.()) { if (tries < 40) setTimeout(() => collect(tries + 1), 500); return; }
+    send({ type: 'tp:pending' }).then((r) => { if (typeof r?.text === 'string' && r.text) pill.prefill(r.text); });
+  })();
 
   // ---------- the pill ----------
 
@@ -671,7 +678,10 @@
       p.warn.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
       .fine { margin: 0; font-size: 11.5px; line-height: 1.45; }
       .kv.total { font-weight: 600; }
-      .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+      .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      .acts + .acts { margin-top: 8px; }
+      .fine + .acts { margin-top: 8px; }
+      .acts > .muted { margin-right: 4px; }
       .act { height: 28px; padding: 0 10px; font-size: 12px; color: currentColor; border-radius: 8px; box-shadow: 0 0 0 1px var(--track); }
       .act:hover { background: var(--hover); }
       .tnote { margin: 0; font-size: 11.5px; color: var(--accent); }
@@ -883,58 +893,117 @@
 
     // ---------- export and hand-off ----------
 
-    function transcript() {
+    // Every message on the page, with line breaks kept. Reading the page costs no usage, so this
+    // works even when the account has hit its limit.
+    function messagesNow() {
       let list;
       try { list = adapter.messages(); } catch { list = []; }
+      return list.map((m) => ({ role: m.role, text: String(adapter.text(m.node, true) || '').trim() })).filter((m) => m.text);
+    }
+    function transcript() {
       const t = title();
       const out = [`# ${t || `${AI_NAME} chat`}`, '', `Exported from ${location.host} on ${new Date().toLocaleString()} with TokenPulse.`, ''];
-      for (const m of list) {
-        const txt = String(adapter.text(m.node, true) || '').trim();
-        if (txt) out.push(`## ${m.role === 'user' ? 'You' : AI_NAME}`, '', txt, '');
-      }
+      for (const m of messagesNow()) out.push(`## ${m.role === 'user' ? 'You' : AI_NAME}`, '', m.text, '');
       return out.join('\n');
     }
-    const fileName = () => `${(title() || `${AI_NAME} chat`).replace(/[^\p{L}\p{N} _.-]+/gu, '').trim().slice(0, 60) || 'chat'}.md`;
+
+    // A hand-off built from the page alone, with no AI call: an instruction for the next AI and the
+    // conversation. With a limit (in characters), it keeps the first message, which usually holds
+    // the goal, and as many recent messages as fit, and says how many were left out.
+    const PASTE_LIMIT = 48000; // about 12,000 tokens, small enough for one message on every site
+    function handoffText(limit = 0) {
+      const msgs = messagesNow();
+      const t = title();
+      let parts = msgs.map((m) => `**${m.role === 'user' ? 'Me' : AI_NAME}:**\n${m.text}`);
+      let left = 0;
+      if (limit && parts.join('\n\n').length > limit) {
+        const cut = (x, n) => (x.length > n ? `${x.slice(0, n)}\n[cut to fit]` : x);
+        const first = cut(parts[0], Math.floor(limit / 3));
+        const tail = [];
+        let size = first.length;
+        for (let i = parts.length - 1; i > 0; i--) {
+          const room = limit - size - 200;
+          let piece = parts[i];
+          if (piece.length + 2 > room) {
+            // Too long for what is left: keep its start if there is real room for it, then stop.
+            if (room < 2000 && tail.length) break;
+            piece = cut(piece, room);
+            tail.unshift(piece);
+            break;
+          }
+          tail.unshift(piece);
+          size += piece.length + 2;
+        }
+        left = parts.length - 1 - tail.length;
+        parts = [first, ...(left ? [`_[${left} ${left === 1 ? 'message' : 'messages'} in the middle left out to fit]_`] : []), ...tail];
+      }
+      const head = `I'm moving a conversation here from ${AI_NAME}${t ? ` ("${t}")` : ''} so I can keep working on it.${left ? ' It was too long to paste whole, so this has my first message and the most recent ones.' : ''} Read it, reply with a short summary of where we left off and what comes next, then wait for my next message.`;
+      return { text: `${head}\n\n--- Conversation from ${AI_NAME}, ${new Date().toLocaleDateString()} ---\n\n${parts.join('\n\n')}\n\n--- End of conversation ---\n`, n: msgs.length, left };
+    }
+
+    const safeName = (suffix) => `${(title() || `${AI_NAME} chat`).replace(/[^\p{L}\p{N} _.-]+/gu, '').trim().slice(0, 60) || 'chat'}${suffix}.md`;
     function copy(text, done) {
       navigator.clipboard.writeText(text).then(() => note(done), () => note('Could not copy. Click the page first, then try again.'));
     }
-    function download() {
-      const url = URL.createObjectURL(new Blob([transcript()], { type: 'text/markdown;charset=utf-8' }));
+    function saveFile(text, name, done) {
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
       const a = document.createElement('a');
-      a.href = url; a.download = fileName(); a.rel = 'noopener';
+      a.href = url; a.download = name; a.rel = 'noopener';
       top.wrap.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-      note('Downloaded as Markdown.');
+      note(done);
+    }
+
+    // Types into the site's message box without sending. Only into an empty box.
+    function insertInto(i, text) {
+      i.focus();
+      if (i.tagName === 'TEXTAREA') {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(i, text);
+        i.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      }
+      getSelection()?.selectAllChildren(i);
+      return document.execCommand('insertText', false, text);
     }
     const HANDOFF = 'Write a hand-off note so I can continue this in a new chat. Include the goal, the decisions made so far, where things stand now, open questions, next steps, and any code, names or numbers I will need. Keep it short and self-contained.';
-    // Puts the hand-off request in the message box without sending it, only when the box is empty.
     function askHandoff() {
       const i = adapter.composerInput?.();
       if (!i) { note('Could not find the message box.'); return; }
       if (composerText()) { note('Your message box has text in it. Clear it first.'); return; }
-      i.focus();
-      let ok = false;
-      if (i.tagName === 'TEXTAREA') {
-        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(i, HANDOFF);
-        i.dispatchEvent(new Event('input', { bubbles: true }));
-        ok = true;
-      } else {
-        getSelection()?.selectAllChildren(i);
-        ok = document.execCommand('insertText', false, HANDOFF);
-      }
-      note(ok ? 'Added to your message box. Send it, then use "New chat from last reply".' : 'Could not type into the message box.');
+      note(insertInto(i, HANDOFF) ? 'Added to your message box. Send it, then use "New chat from last reply".' : 'Could not type into the message box.');
     }
-    const NEW_CHAT = { claude: '/new', gemini: '/app', mistral: '/chat' };
-    function handoff() {
-      let list;
-      try { list = adapter.messages(); } catch { list = []; }
-      const last = [...list].reverse().find((m) => m.role !== 'user');
-      const txt = last ? String(adapter.text(last.node, true) || '').trim() : '';
-      if (!txt) { note(`No ${AI_NAME} reply to carry over yet.`); return; }
-      navigator.clipboard.writeText(`Continuing from an earlier chat. Here is where we left off:\n\n${txt}`).then(() => {
-        window.open(`${location.origin}${NEW_CHAT[provider] || '/'}`, '_blank', 'noopener');
+    // A hand-off waiting for this tab, from another AI: fill the message box once it appears.
+    function prefill(text, tries = 0) {
+      const i = adapter.composerInput?.();
+      if (!i) { if (tries < 40) setTimeout(() => prefill(text, tries + 1), 500); return; }
+      if (composerText()) return;
+      insertInto(i, text);
+    }
+
+    const SITES = { claude: 'Claude', chatgpt: 'ChatGPT', grok: 'Grok', gemini: 'Gemini' };
+    const NEW_CHAT = { claude: 'https://claude.ai/new', chatgpt: 'https://chatgpt.com/', grok: 'https://grok.com/', gemini: 'https://gemini.google.com/app' };
+    function lastReplyHandoff() {
+      const last = [...messagesNow()].reverse().find((m) => m.role !== 'user');
+      if (!last) { note(`No ${AI_NAME} reply to carry over yet.`); return; }
+      navigator.clipboard.writeText(`Continuing from an earlier chat. Here is where we left off:\n\n${last.text}`).then(() => {
+        window.open(NEW_CHAT[provider] || `${location.origin}/`, '_blank', 'noopener');
         note('Copied. Paste it into the new chat that just opened.');
       }, () => note('Could not copy. Click the page first, then try again.'));
+    }
+    // Opens a new chat on another AI with this conversation already in its message box.
+    function moveTo(to) {
+      const h = handoffText(PASTE_LIMIT);
+      if (!h.n) { note('No messages on this page to move yet.'); return; }
+      const name = SITES[to];
+      const trimmed = h.left ? `, with ${h.left} older ${h.left === 1 ? 'message' : 'messages'} left out to fit` : '';
+      navigator.clipboard.writeText(h.text).catch(() => {});
+      send({ type: 'tp:transfer', to, text: h.text }).then((r) => {
+        if (r?.ok) note(`Opened ${name} with this chat in its message box${trimmed}. Check it, then send. It is on your clipboard too.`);
+        else {
+          window.open(NEW_CHAT[to], '_blank', 'noopener');
+          note(`Copied${trimmed}. TokenPulse is not turned on for ${name}, so paste it there with Ctrl+V.`);
+        }
+      });
     }
 
     function topContent() {
@@ -1018,14 +1087,22 @@
       }
       if (state.today?.all > 0) card.append(sec('Today', kv('All your AI chats', `${full(state.today.all)} tokens`)));
 
+      // Out of usage on this account: everything left here works from the page alone.
+      const out = ses?.percent >= 100 || !!state.blocked;
       const acts = el('div', 'acts');
       const act = (label, fn, tip) => { const b = el('button', 'act', label); b.type = 'button'; if (tip) b.title = tip; b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }); return b; };
-      acts.append(
-        act('Copy as Markdown', () => copy(transcript(), 'Copied this chat as Markdown.'), 'The messages on the page, with headings for you and the AI.'),
-        act('Download .md', download),
-        act('Ask for a hand-off note', askHandoff, 'Puts a request for a short summary in your message box. Nothing is sent until you send it.'),
-        act('New chat from last reply', handoff, 'Copies the last reply and opens a new chat, so a long conversation can carry on from a short note.'));
-      card.append(sec('Take it with you', acts, topNote ? el('p', 'tnote', topNote) : null));
+      acts.append(...[
+        act('Copy as Markdown', () => copy(transcript(), 'Copied this chat as Markdown.'), 'The messages on the page, with headings for you and the AI. Uses none of your limit.'),
+        act('Download .md', () => saveFile(transcript(), safeName(''), 'Downloaded as Markdown.'), 'Uses none of your limit, so it works after you run out.'),
+        act('Download hand-off file', () => saveFile(handoffText().text, safeName(' hand-off'), 'Downloaded. Attach it to a new chat on any AI or account.'), 'The whole chat with a note asking the next AI to pick up where you left off. Built on this page, so it works even when this account is out of usage.'),
+        out ? null : act('Ask for a hand-off note', askHandoff, 'Puts a request for a short summary in your message box. Sending it uses your limit.'),
+        act('New chat from last reply', lastReplyHandoff, 'Copies the last reply and opens a new chat, so a long conversation can carry on from a short note.')].filter(Boolean));
+      const moves = el('div', 'acts');
+      moves.append(el('span', 'muted', 'Continue in'));
+      for (const [id, name] of Object.entries(SITES)) if (id !== provider) moves.append(act(name, () => moveTo(id), `Opens a new ${name} chat with this conversation in the message box, ready to send. Long chats are shortened to the first message and the latest ones.`));
+      card.append(sec('Take it with you',
+        out ? el('p', 'fine muted', 'You are out of usage on this account. These work from the page alone, so you can carry on with another account or AI.') : null,
+        acts, moves, topNote ? el('p', 'tnote', topNote) : null));
 
       card.append(el('p', 'fine muted', F
         ? `~ means estimated with OpenAI's o200k tokenizer, since Claude's is not public. The count comes from claude.ai's own copy of this chat, read with your sign-in and dropped after counting. Claude's system prompt and tool definitions are not visible, so the real number is somewhat higher. Session figures come from claude.ai itself.`
@@ -1232,6 +1309,8 @@
 
     setInterval(() => render(), 60000);
     addEventListener('resize', () => render());
-    return { update, chatTokens, replyCost, fullContext: setFull, draft: setDraft, wants };
+    // For the service worker, when the dashboard moves a chat: a hand-off sized for pasting.
+    const handoffFor = () => { const h = handoffText(PASTE_LIMIT); return { n: h.n, left: h.left, text: h.text, title: title() }; };
+    return { update, chatTokens, replyCost, fullContext: setFull, draft: setDraft, wants, handoffFor, prefill };
   })();
 })();
