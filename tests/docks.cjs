@@ -36,7 +36,7 @@ h4 { color: #9a9a95; font-weight: 400; margin: 18px 10px 6px; font-size: 12px; }
 </style></head><body>
 <nav>${link('/new', 'New chat')}<div class="menu">${link('/recents', 'Chats')}${link('/projects', 'Projects')}${link('/artifacts', 'Artifacts')}${link('/code', 'Code')}${link('/customize', 'Plugins')}</div>
 <h4>Starred</h4>${link('/chat/aaaaaaaa-0000-0000-0000-000000000001', 'Old Port company profile')}${link('/chat/aaaaaaaa-0000-0000-0000-000000000002', 'oldport.ae site fixes')}</nav>
-<main><div style="width:640px;margin-bottom:24px"><div data-testid="user-message">Plan the Old Port Solutions launch week for oldport.ae.</div><div class="font-claude-response">${'Old Port Solutions launch week covers the website, three LinkedIn posts and a short video. '.repeat(12)}</div></div>
+<main><div style="width:640px;margin-bottom:24px"><div data-testid="user-message">Plan the Old Port Solutions launch week for oldport.ae.</div><div class="font-claude-response">${'Old Port Solutions launch week covers the website, three LinkedIn posts and a short video. '.repeat(12)}</div><div data-testid="user-message">Now expand every post into a full brief.</div><div class="font-claude-response" style="max-height:200px;overflow:hidden">${'Brief: Old Port Solutions positions itself as the strategy partner for UAE brands, with design and media under one roof. '.repeat(2600)}</div></div>
 <div class="box"><fieldset style="border:0;margin:0;padding:0"><div class="ed" contenteditable="true" data-testid="chat-input">How can I help you today?</div></fieldset>
 <div class="tools"><span>+</span><span>Fable 5.2 High</span></div></div></main>
 <script>document.cookie='lastActiveOrg=${ORG}; path=/';</script></body></html>`;
@@ -76,6 +76,13 @@ main { flex: 1; display: flex; flex-direction: column; align-items: center; just
   if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const id = new URL(sw.url()).host;
   await new Promise((r) => setTimeout(r, 1500));
+  // Long-chat warnings at 50,000 tokens for this test
+  const setup = await ctx.newPage();
+  await setup.goto(`chrome-extension://${id}/src/options/options.html`);
+  await setup.waitForTimeout(800);
+  const s0 = await setup.evaluate(() => chrome.runtime.sendMessage({ type: 'ui:state' }).then((x) => x.settings));
+  await setup.evaluate((sv) => chrome.runtime.sendMessage({ type: 'ui:set-settings', settings: { ...sv, notify: { ...sv.notify, longChat: { on: true, at: 50000 } } } }), s0);
+  await setup.close();
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
@@ -88,6 +95,18 @@ main { flex: 1; display: flex; flex-direction: column; align-items: center; just
   }));
   console.log('docks', JSON.stringify(tags), 'errors', errs.join(' | ') || 'none');
   await p.screenshot({ path: `${OUT}/claude-docks.png` });
+  // Open the top bar's details
+  const chipBox = await p.evaluate(() => { const r = document.querySelector('tokenpulse-top').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 14 }; });
+  await p.mouse.click(chipBox.x, chipBox.y);
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: `${OUT}/claude-top-open.png`, clip: { x: 420, y: 0, width: 880, height: 640 } });
+  await p.mouse.click(chipBox.x, chipBox.y);
+  const fired = await sw.evaluate(async () => {
+    const req = indexedDB.open('tokenpulse');
+    const db = await new Promise((r) => { req.onsuccess = () => r(req.result); });
+    return new Promise((r) => { const q = db.transaction('kv').objectStore('kv').get('fired'); q.onsuccess = () => r(Object.keys(q.result || {}).filter((k) => k.startsWith('longchat'))); });
+  });
+  console.log('long chat notifications', fired.join(', ') || 'none');
   const box = await p.locator('.box').boundingBox();
   await p.mouse.move(box.x + box.width / 2, box.y + box.height - 12);
   await p.waitForTimeout(300);
@@ -149,6 +168,14 @@ main { flex: 1; display: flex; flex-direction: column; align-items: center; just
   const sideBox = await g.evaluate(() => { const r = document.querySelector('tokenpulse-side').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width }; });
   await g.mouse.click(sideBox.x + sideBox.w - 22, sideBox.y + 19);
   await g.waitForTimeout(500);
-  await g.screenshot({ path: `${OUT}/chatgpt-quick.png`, clip: { x: 0, y: 0, width: 320, height: 420 } });
+  await g.screenshot({ path: `${OUT}/chatgpt-quick.png`, clip: { x: 0, y: 0, width: 320, height: 460 } });
+  // Off keeps the section and its options
+  const offBtn = await g.evaluate(() => null);
+  const sideNow = await g.evaluate(() => { const r = document.querySelector('tokenpulse-side').getBoundingClientRect(); return { x: r.x, y: r.y }; });
+  await g.mouse.click(sideNow.x + 238, sideNow.y + 72);
+  await g.waitForTimeout(1500);
+  const afterOff = await g.evaluate(() => ({ side: !!document.querySelector('tokenpulse-side'), bar: !!document.querySelector('tokenpulse-bar'), top: !!document.querySelector('tokenpulse-top') }));
+  console.log('after Off', JSON.stringify(afterOff));
+  await g.screenshot({ path: `${OUT}/chatgpt-off.png`, clip: { x: 0, y: 0, width: 320, height: 460 } });
   await ctx.close();
 })().catch((e) => { console.error(e); process.exit(1); });

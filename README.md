@@ -79,7 +79,8 @@ Chat tokens are counted on your device with OpenAI's o200k tokenizer from the te
 - **Your own use in peak hours.** How much of your measured Claude session use, chat tokens and coding agent tokens fell inside peak hours over the last week, and how much a reply cost in peak hours compared with outside them.
 - **Plan detection.** Your Claude plan (Free, Pro, Max, Team, Enterprise) and Codex plan beside their limits.
 - **The cost of each Claude reply.** Usage is read just before and after a reply, and the difference appears on the page.
-- **Tokens at the top of each chat.** The full count for the conversation, split between you and the AI, with the number of messages. Exact on ChatGPT, marked "~" where the AI's tokenizer isn't public.
+- **Tokens at the top of each chat.** The full count for the conversation and how much the AI has re-read so far: each reply reads the whole chat again, so a long chat costs far more than its length. Click it for the details: you and the AI, the biggest message, the last reply, what the next reply will re-read, and on Claude the 5-hour session with its pace, forecast and the tokens your chats used in it. Exact on ChatGPT, marked "~" where the AI's tokenizer isn't public.
+- **Long-chat warnings.** The meter flags a chat as long or very long, and an optional notification tells you when one passes the size you pick (50K to 300K tokens), so you can start a fresh chat before it eats your limit.
 
 ### See your usage
 
@@ -99,7 +100,7 @@ Chat tokens are counted on your device with OpenAI's o200k tokenizer from the te
 
 - **Light and charcoal dark themes**, or follow the system, switchable from the popup and dashboard headers.
 - **On the page, your way.** A slim bar inside the message box shows each limit, its pace and a countdown to its reset (the weekly one on hover), or choose a floating pill you can drag anywhere. Both take the site's own colours and font and follow it between light and dark.
-- **A usage section in the left panel** on Claude and ChatGPT lists every limit, including per-model weekly ones, with countdowns. Click its heading to fold it down to a single row; its options button switches between the message box, the pill and off without leaving the page.
+- **A usage section in the left panel** on Claude and ChatGPT lists every limit, including per-model weekly ones, with countdowns. Click its heading to fold it down to a single row; its options button switches between the message box, the pill and off without leaving the page. Choosing off hides the bar and pill only: the section and its options stay, so you can always switch back.
 - **Customise almost everything:** accent, density, number format, panel sections and their order, what the pill and badge show, budgets, active hours, thresholds, the peak schedule and history length.
 - **Privacy mode** hides chat titles and project names while you share your screen.
 - **Export and backup.** Tokens as CSV, everything as JSON, and your settings as a file to load in another browser.
@@ -171,6 +172,8 @@ There's no build step: edit the files and reload the extension.
 node scripts/audit.mjs        # security self-audit, also run in CI
 node tests/e2e.cjs out/       # whole extension in Chromium against mocked AI sites
 node tests/site-theme.cjs out/  # the pill following a site from dark to light
+node tests/docks.cjs out/     # the message box bar, left panel section and chat meter
+node tests/errors-page.cjs    # nothing lands on chrome://extensions' errors list
 ```
 
 With `TP_FAKE_HOME` set, the end-to-end test also connects the real companion to fake Claude Code, Codex and Gemini CLI logs (see `tests/fake-agents.mjs`).
