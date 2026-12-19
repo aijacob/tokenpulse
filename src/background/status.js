@@ -5,6 +5,7 @@
 
 import * as db from './db.js';
 import { fire } from './notify.js';
+import { tr, locale, N_ } from '../lib/i18n.js';
 
 export const STATUS_PAGES = [
   { id: 'claude', name: 'Claude', origin: 'https://status.claude.com/*', url: 'https://status.claude.com/api/v2/status.json', page: 'https://status.claude.com/' },
@@ -27,7 +28,7 @@ async function readOne(p) {
     const description = typeof j?.status?.description === 'string' ? j.status.description.slice(0, 120) : '';
     return { indicator, description };
   } catch {
-    return { indicator: 'unknown', description: 'Could not reach the status page' };
+    return { indicator: 'unknown', description: N_('Could not reach the status page') };
   }
 }
 
@@ -43,8 +44,8 @@ export async function refresh(settings, force = false) {
       const cur = next.pages[p.id];
       const was = prev?.pages?.[p.id]?.indicator;
       if (['minor', 'major', 'critical'].includes(cur.indicator) && was !== cur.indicator) {
-        await fire(settings, `status|${p.id}|${cur.indicator}|${new Date().toDateString()}`, `${p.name}: ${cur.description || 'service problem reported'}`,
-          'Slow or failed replies may be on their side, not yours. Open the status page for details.');
+        await fire(settings, `status|${p.id}|${cur.indicator}|${new Date().toDateString()}`, `${p.name}: ${cur.description || tr('service problem reported')}`,
+          tr('Slow or failed replies may be on their side, not yours. Open the status page for details.'));
       }
     }
   }

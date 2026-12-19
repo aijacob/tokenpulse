@@ -25,11 +25,11 @@ To count tokens, TokenPulse reads the text of the open chat and of the message y
 
 ## What TokenPulse sends
 
-Nothing to the developer or any third party. TokenPulse has no server, analytics, telemetry or crash reporting. It talks only to the AI sites you turn on, using your existing sign-in, to read the usage figures above, and to its own companion program on your computer if you install it. The companion opens no network connections. If you turn on service status, TokenPulse also reads the public summary at status.claude.com and status.openai.com every few minutes, without cookies or any information about you.
+Nothing to the developer or any third party. TokenPulse has no server, analytics, telemetry or crash reporting. It talks only to the AI sites you turn on, using your existing sign-in, to read the usage figures above (on cursor.com, the plan usage its own dashboard shows), and to its own companion program on your computer if you install it. The companion opens no network connections. If you turn on service status, TokenPulse also reads the public summary at status.claude.com and status.openai.com every few minutes, without cookies or any information about you.
 
 ## Your control
 
-Each AI is off until you turn it on, and you can turn any of them off at any time. From settings you can export everything as JSON, export tokens as CSV, or delete all history. Removing the extension deletes all of its data.
+Every AI TokenPulse supports is on from install, and you can turn any of them off at any time in settings or in Chrome's site-access menu. From settings you can export everything as JSON, export tokens as CSV, or delete all history. Removing the extension deletes all of its data.
 
 ## Contact
 

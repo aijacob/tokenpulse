@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "TokenPulse: AI Token Monitoring & Analytics",
+    "description": "Extension name in the store and the browser"
+  },
+  "extDescription": {
+    "message": "See how much of your AI chat and coding limits you have used, your pace, and when each one resets. Private, on your device.",
+    "description": "Store summary, at most 132 characters"
+  }
+}

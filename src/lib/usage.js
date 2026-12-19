@@ -5,6 +5,8 @@
 // five_hour and seven_day, each { utilization, resets_at }. Both are read here so the
 // rest of the extension never has to care which one it got.
 
+import { tr, N_ } from './i18n.js';
+
 export const HOUR = 60 * 60 * 1000;
 export const WEEK = 7 * 24 * HOUR;
 const SESSION_WINDOW = 5 * HOUR;
@@ -13,9 +15,25 @@ const SESSION_WINDOW = 5 * HOUR;
 // Keeps a fresh window from flagging on its first message.
 const PACE_MARGIN = 5;
 
+// A limit's own label in the person's language ("Current session", "Weekly, Opus").
+export function limitLabel(l) {
+  const m = /^Weekly, (.+)$/.exec(l?.label || '');
+  if (m && m[1] !== 'all models') return tr('Weekly, $1', m[1]);
+  return tr(l?.label || '');
+}
+
+// A Claude limit's name in the person's language, for alerts and the badge.
+export function limitName(l) {
+  if (!l) return '';
+  if (l.key === 'session') return tr('Claude session');
+  if (l.key === 'weekly') return tr('Claude weekly limit');
+  const m = /^Weekly, (.+)$/.exec(l.label || '');
+  return m ? tr('Claude weekly limit, $1', m[1]) : tr('Claude $1', tr(l.label || ''));
+}
+
 const OLD_KEYS = {
-  five_hour: { key: 'session', label: 'Current session', windowMs: SESSION_WINDOW },
-  seven_day: { key: 'weekly', label: 'Weekly, all models', windowMs: WEEK },
+  five_hour: { key: 'session', label: N_('Current session'), windowMs: SESSION_WINDOW },
+  seven_day: { key: 'weekly', label: N_('Weekly, all models'), windowMs: WEEK },
   seven_day_sonnet: { key: 'weekly_sonnet', label: 'Weekly, Sonnet', windowMs: WEEK },
   seven_day_opus: { key: 'weekly_opus', label: 'Weekly, Opus', windowMs: WEEK },
   seven_day_cowork: { key: 'weekly_cowork', label: 'Weekly, Cowork', windowMs: WEEK },

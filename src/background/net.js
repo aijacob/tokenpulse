@@ -17,6 +17,12 @@ export const ALLOWED = {
   grok: [
     { method: 'POST', path: /^\/rest\/rate-limits$/ },
   ],
+  // Cursor's dashboard, for the signed-in person's own plan usage (see cursor.js).
+  cursor: [
+    { method: 'POST', path: /^\/api\/dashboard\/get-current-period-usage$/ },
+    { method: 'GET', path: /^\/api\/usage-summary$/ },
+    { method: 'POST', path: /^\/api\/dashboard\/get-sand-usage-status$/ },
+  ],
 };
 
 export function allowed(provider, method, path) {

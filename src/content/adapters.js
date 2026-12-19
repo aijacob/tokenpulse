@@ -28,7 +28,7 @@
   const pathId = (re) => () => (location.pathname.match(re) || [])[1] || null;
   const titleFrom = (suffix) => () => {
     const t = document.title.replace(suffix, '').trim();
-    return t && !/^(new chat|claude|chatgpt|gemini|grok|perplexity|deepseek|le chat|copilot)$/i.test(t) ? t.slice(0, 140) : null;
+    return t && !/^(new chat|claude|chatgpt|gemini|grok|perplexity|deepseek|le chat|copilot|kimi)$/i.test(t) ? t.slice(0, 140) : null;
   };
 
   // Elements that carry a role in an attribute, used as the fallback on every site.
@@ -52,6 +52,7 @@
     deepseek: ['#chat-input', 'textarea'],
     mistral: ['form div[contenteditable="true"]', 'form textarea'],
     copilot: ['#userInput', 'textarea'],
+    kimi: ['.chat-input-editor[contenteditable="true"]', 'div[contenteditable="true"][role="textbox"]'],
   };
   const FALLBACK_INPUTS = ['form div[contenteditable="true"]', 'form textarea', 'div[contenteditable="true"][role="textbox"]', 'textarea'];
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 120 && r.height > 8; };
@@ -62,34 +63,60 @@
     return null;
   }
 
-  // Links to single chats, which sit below the main menu in the left panel.
-  const CHAT_LINKS = { claude: 'a[href^="/chat/"], a[href^="/scheduled-task/"]', chatgpt: 'a[href^="/c/"]' };
-  // The left panel's main menu: links that every account has, so the usage section can sit after them.
-  const NAV_LINKS = {
-    claude: /^\/(recents|projects|cowork|artifacts|code|customize|plugins|duet|explore|library|chats)(\/|$|\?)/,
-    chatgpt: /^\/(gpts|library|codex|images|sora|g\/)/,
+  // Each site's left panel. `chats`: links to single chats, which sit below the main menu. `menu`:
+  // links in the main menu, so the usage section can sit right after it. `root`: the panel itself
+  // when it is not a plain nav or aside. Claude, ChatGPT, Gemini, Perplexity, Kimi and Cursor's
+  // dashboard were checked on their live pages in December 2026; for the others the section goes
+  // after a matching menu link, else just above the chat list, else near the top of the panel.
+  const SIDES = {
+    claude: { chats: 'a[href^="/chat/"], a[href^="/scheduled-task/"]', menu: /^\/(recents|projects|cowork|artifacts|code|customize|plugins|duet|explore|library|chats)(\/|$|\?)/ },
+    chatgpt: { chats: 'a[href^="/c/"]', menu: /^\/(gpts|library|codex|images|sora|g\/)/ },
+    gemini: { root: 'bard-sidenav', chats: 'a[href^="/app/"]', menu: /^\/?(search|library|image|scheduled|customize|gems\/view|notebooks)(\/|$)/ },
+    perplexity: { chats: 'a[href^="/search/"]', menu: /^\/(automations|artifacts|plugins|discover|spaces|library|finance)(\/|$)/ },
+    kimi: { root: '[class*="next-sidebar"]', chats: 'a[href^="/chat/"]', menu: /^\/(mykimi|plugins|tasks|inspiration|slides|make3d|agent|deep-research|docs|sheets|websites|build|design|office)(\/|$)/ },
+    cursor: { chats: null, menu: /^\/dashboard(\/(cloud-agents|members|usage|api-keys|integrations|plugins|shared-resources|analytics|billing|spending)(\/|$).*)?$/ },
+    grok: { chats: 'a[href^="/c/"]', menu: /^\/(imagine|project|projects|files|tasks|workspace|history)(\/|$)/ },
+    deepseek: { chats: 'a[href*="/chat/s/"]' },
+    mistral: { chats: 'a[href^="/chat/"]', menu: /^\/(agents|library|projects|work|connections)(\/|$)/ },
+    copilot: { chats: 'a[href^="/chats/"]', menu: /^\/(discover|pages|labs|library)(\/|$)/ },
   };
+  const PANELS = 'nav, aside, [data-sidebar="sidebar"], [role="navigation"]';
+  const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  // Where the usage section goes: { nav, after } or { nav, before }, or null while the site's left
+  // panel is closed or missing.
   function navAnchor(id) {
-    const re = NAV_LINKS[id];
-    if (!re) return null;
-    const navs = [...document.querySelectorAll('nav, aside')].filter((n) => {
+    const cfg = SIDES[id];
+    if (!cfg) return null;
+    const rtl = document.documentElement.dir === 'rtl' || document.body?.dir === 'rtl';
+    const navs = [...document.querySelectorAll(cfg.root ? `${cfg.root}, ${PANELS}` : PANELS)].filter((n) => {
       const r = n.getBoundingClientRect();
-      return r.left < 40 && r.width >= 180 && r.width <= 420 && r.height > innerHeight * 0.5;
-    });
+      return (rtl ? innerWidth - r.right : r.left) < 40 && r.width >= 180 && r.width <= 440 && r.height > innerHeight * 0.5;
+    }).sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length);
     for (const nav of navs) {
-      const links = [...nav.querySelectorAll('a[href]')].filter((a) => re.test(a.getAttribute('href') || ''));
-      if (!links.length) continue;
-      // The main menu sits above the chat lists. Lists like Recents can hold a matching link too
-      // (Claude's "View all" goes to /chats), so only links above the first chat count, and the
-      // section goes after the block around the last of them: the largest block that holds no
-      // links to single chats.
-      const chats = CHAT_LINKS[id];
-      const firstChat = nav.querySelector(chats);
-      const above = firstChat ? links.filter((a) => a.compareDocumentPosition(firstChat) & Node.DOCUMENT_POSITION_FOLLOWING) : links;
-      const last = above.length ? above.at(-1) : firstChat ? links[0] : links.at(-1);
-      let best = last;
-      while (best.parentElement && best.parentElement !== nav && !best.parentElement.querySelector(chats)) best = best.parentElement;
-      return { nav, after: best };
+      const chats = cfg.chats;
+      const firstChat = chats ? [...nav.querySelectorAll(chats)].find(shown) || null : null;
+      const holdsChats = (el) => !!(chats && el.querySelector(chats));
+      const links = cfg.menu ? [...nav.querySelectorAll('a[href]')].filter((a) => shown(a) && cfg.menu.test(a.getAttribute('href') || '')) : [];
+      if (links.length) {
+        // The main menu sits above the chat lists. Lists like Recents can hold a matching link too
+        // (Claude's "View all" goes to /chats), so only links above the first chat count, and the
+        // section goes after the block around the last of them: the largest block that holds no
+        // links to single chats.
+        const above = firstChat ? links.filter((a) => a.compareDocumentPosition(firstChat) & Node.DOCUMENT_POSITION_FOLLOWING) : links;
+        const last = above.length ? above.at(-1) : firstChat ? links[0] : links.at(-1);
+        let best = last;
+        while (best.parentElement && best.parentElement !== nav && !holdsChats(best.parentElement)) best = best.parentElement;
+        return { nav, after: best };
+      }
+      // No known menu: just above the list of chats, or else after the panel's first block.
+      if (firstChat) {
+        // The smallest block that holds every chat link: the list, with its own headings.
+        const total = nav.querySelectorAll(chats).length;
+        let block = firstChat;
+        while (block.parentElement && block.parentElement !== nav && block.querySelectorAll(chats).length < total) block = block.parentElement;
+        return { nav, before: block };
+      }
+      if (nav.querySelector('a[href]') && nav.firstElementChild) return { nav, after: nav.firstElementChild };
     }
     return null;
   }
@@ -182,10 +209,36 @@
     },
   };
 
+  A.kimi = {
+    // Kimi's chat page lists each turn as .segment-user (.user-content) or .segment-assistant, whose
+    // answer sits in .markdown-container next to its thinking steps (checked on a kimi.com page,
+    // December 2026).
+    chatId: () => { const id = pathId(/^\/chat\/([A-Za-z0-9-]{6,})/)(); return id === 'history' ? null : id; },
+    onChat: () => /^\/chat\/(?!history)/.test(location.pathname) || !!document.querySelector('.segment-user'),
+    title: titleFrom(/\s*[-–|]\s*Kimi.*$|^Kimi\s*[|-]\s*/i),
+    messages: () => [...document.querySelectorAll('.segment.segment-user, .segment.segment-assistant')].map((node) => ({
+      node, role: node.classList.contains('segment-user') ? 'user' : 'assistant',
+    })),
+    streaming: () => !!document.querySelector('.send-button-container [class*="stop" i], [class*="stop-button" i]'),
+    text: (node, rich) => text(node.classList.contains('segment-user') ? firstMatch(node, ['.user-content']) : firstMatch(node, ['.markdown-container', '.markdown']), rich),
+  };
+  // Cursor's dashboard: no chat to read, only its usage to fetch with the page's own sign-in.
+  A.cursor = {
+    quiet: true,
+    chatId: () => null,
+    onChat: () => false,
+    title: () => null,
+    messages: () => [],
+    streaming: () => false,
+    text: () => '',
+  };
+
   const HOSTS = {
     'claude.ai': 'claude', 'chatgpt.com': 'chatgpt', 'chat.openai.com': 'chatgpt', 'gemini.google.com': 'gemini',
     'grok.com': 'grok', 'www.perplexity.ai': 'perplexity', 'perplexity.ai': 'perplexity', 'chat.deepseek.com': 'deepseek',
     'chat.mistral.ai': 'mistral', 'copilot.microsoft.com': 'copilot',
+    'www.kimi.com': 'kimi', 'kimi.com': 'kimi', 'www.kimi.ai': 'kimi', 'kimi.ai': 'kimi',
+    'cursor.com': 'cursor', 'www.cursor.com': 'cursor',
   };
 
   const id = HOSTS[location.hostname] || null;

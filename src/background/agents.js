@@ -8,6 +8,7 @@
 import * as db from './db.js';
 import { fire, markFired } from './notify.js';
 import { paceStatus } from '../lib/pace.js';
+import { tr, locale } from '../lib/i18n.js';
 
 export const HOST = 'com.oldport.tokenpulse';
 const AGENT_IDS = ['claude-code', 'codex', 'gemini-cli'];
@@ -181,19 +182,19 @@ export function windowElapsed(w, now = Date.now()) {
 const winName = (w, fallback) => {
   const m = w?.windowMinutes;
   if (!m) return fallback;
-  if (m <= 48 * 60) return `${Math.round(m / 60)}-hour limit`;
-  if (m >= 7 * 1440 - 60 && m <= 7 * 1440 + 60) return 'weekly limit';
-  if (m >= 28 * 1440 && m <= 31 * 1440) return 'monthly limit';
-  return `${Math.round(m / 1440)}-day limit`;
+  if (m <= 48 * 60) return tr('$1-hour limit', Math.round(m / 60));
+  if (m >= 7 * 1440 - 60 && m <= 7 * 1440 + 60) return tr('weekly limit');
+  if (m >= 28 * 1440 && m <= 31 * 1440) return tr('monthly limit');
+  return tr('$1-day limit', Math.round(m / 1440));
 };
-const clock = (t) => new Date(t).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+const clock = (t) => new Date(t).toLocaleString(locale(), { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
 async function notifyCodex(prev, cur, s) {
   const items = [];
   for (const snap of [cur.main, ...(cur.extra || [])]) {
     if (!snap) continue;
     const label = snap.name && snap.id !== 'codex' ? snap.name : 'Codex';
-    for (const [k, w] of [['primary', snap.primary], ['secondary', snap.secondary]]) if (w) items.push({ key: `${snap.id}|${k}`, label: `${label} ${winName(w, k === 'primary' ? 'short limit' : 'long limit')}`, w, prevW: (prev?.main?.id === snap.id ? prev.main : prev?.extra?.find((x) => x.id === snap.id))?.[k] });
+    for (const [k, w] of [['primary', snap.primary], ['secondary', snap.secondary]]) if (w) items.push({ key: `${snap.id}|${k}`, label: tr('$1 $2', label, winName(w, k === 'primary' ? tr('short limit') : tr('long limit'))), w, prevW: (prev?.main?.id === snap.id ? prev.main : prev?.extra?.find((x) => x.id === snap.id))?.[k] });
   }
   for (const it of items) {
     const used = it.w.usedPercent;
@@ -201,14 +202,14 @@ async function notifyCodex(prev, cur, s) {
     const crossed = [...s.notify.thresholds].reverse().find((t) => used >= t);
     if (crossed) {
       const ids = s.notify.thresholds.filter((t) => t <= crossed).map((t) => `codex|th|${it.key}|${reset}|${t}`);
-      await fire(s, ids[ids.length - 1], `${it.label}: ${Math.round(used)}% used`, it.w.resetsAt ? `Resets ${clock(it.w.resetsAt)}.` : 'Open TokenPulse for details.');
+      await fire(s, ids[ids.length - 1], tr('$1: $2% used', it.label, Math.round(used)), it.w.resetsAt ? tr('Resets $1.', clock(it.w.resetsAt)) : tr('Open TokenPulse for details.'));
       await markFired(ids);
     }
     if (s.notify.pace && used >= 40 && paceStatus(used, windowElapsed(it.w)) === 'ahead') {
-      await fire(s, `codex|pace|${it.key}|${reset}`, `${it.label} is ahead of pace`, `${Math.round(used)}% used with ${Math.round(windowElapsed(it.w) ?? 0)}% of the window gone.`);
+      await fire(s, `codex|pace|${it.key}|${reset}`, tr('$1 is ahead of pace', it.label), tr('$1% used with $2% of the window gone.', Math.round(used), Math.round(windowElapsed(it.w) ?? 0)));
     }
     if (s.notify.reset && it.prevW && it.prevW.usedPercent >= 80 && used <= it.prevW.usedPercent - 50) {
-      await fire(s, `codex|rs|${it.key}|${reset}`, `${it.label} has reset`, `You're at ${Math.round(used)}% now.`);
+      await fire(s, `codex|rs|${it.key}|${reset}`, tr('$1 has reset', it.label), tr('You\'re at $1% now.', Math.round(used)));
     }
   }
 }

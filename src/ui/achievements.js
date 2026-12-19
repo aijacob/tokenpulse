@@ -1,6 +1,7 @@
 // Small badges earned from your own usage. Computed on the spot from the numbers TokenPulse
 // already keeps; nothing extra is stored or sent.
 
+import { tr, locale } from '../lib/i18n.js';
 import { isPeak } from '../lib/peak.js';
 import { dayKey } from './common.js';
 
@@ -36,20 +37,20 @@ export function achievements(st) {
 
   // Polyglot: three or more AIs today.
   const todays = new Set(rows.filter((r) => r.hk.startsWith(today) && r.n > 0).map((r) => r.p));
-  out.push({ id: 'polyglot', name: 'Polyglot', icon: 'polyglot', earned: todays.size >= 3,
-    progress: Math.min(1, todays.size / 3), detail: todays.size >= 3 ? `${todays.size} AIs used today` : `${todays.size} of 3 AIs used today` });
+  out.push({ id: 'polyglot', name: tr('Polyglot'), icon: 'polyglot', earned: todays.size >= 3,
+    progress: Math.min(1, todays.size / 3), detail: todays.size >= 3 ? tr('$1 AIs used today', todays.size) : tr('$1 of 3 AIs used today', todays.size) });
 
   // Night owl: a third of the week's tokens between 22:00 and 04:00.
   const night = rows.filter((r) => { const h = hourOf(r.hk); return h >= 22 || h < 4; }).reduce((a, r) => a + r.n, 0);
   const nightShare = weekTotal ? night / weekTotal : 0;
-  out.push({ id: 'owl', name: 'Night owl', icon: 'moon', earned: weekTotal > 0 && nightShare >= 0.3,
-    progress: Math.min(1, nightShare / 0.3), detail: `${Math.round(nightShare * 100)}% of this week after 22:00` });
+  out.push({ id: 'owl', name: tr('Night owl'), icon: 'moon', earned: weekTotal > 0 && nightShare >= 0.3,
+    progress: Math.min(1, nightShare / 0.3), detail: tr('$1% of this week after 22:00', Math.round(nightShare * 100)) });
 
   // Early bird: a quarter of the week's tokens between 05:00 and 09:00.
   const early = rows.filter((r) => { const h = hourOf(r.hk); return h >= 5 && h < 9; }).reduce((a, r) => a + r.n, 0);
   const earlyShare = weekTotal ? early / weekTotal : 0;
-  out.push({ id: 'bird', name: 'Early bird', icon: 'sun', earned: weekTotal > 0 && earlyShare >= 0.25,
-    progress: Math.min(1, earlyShare / 0.25), detail: `${Math.round(earlyShare * 100)}% of this week before 09:00` });
+  out.push({ id: 'bird', name: tr('Early bird'), icon: 'sun', earned: weekTotal > 0 && earlyShare >= 0.25,
+    progress: Math.min(1, earlyShare / 0.25), detail: tr('$1% of this week before 09:00', Math.round(earlyShare * 100)) });
 
   // Peak dodger: under 15% of Claude work in Claude's peak hours this week.
   if (st.settings.peak.enabled && (st.enabled.includes('claude') || st.agents?.summary?.agents?.['claude-code']?.found)) {
@@ -57,8 +58,8 @@ export function achievements(st) {
     const total = claude.reduce((a, r) => a + r.n, 0);
     const inPeak = claude.filter((r) => isPeak(timeOf(r.hk), st.settings.peak)).reduce((a, r) => a + r.n, 0);
     const share = total ? inPeak / total : 1;
-    out.push({ id: 'dodger', name: 'Peak dodger', icon: 'dodge', earned: total > 0 && share < 0.15,
-      progress: total ? Math.min(1, (1 - share) / 0.85) : 0, detail: total ? `${Math.round(share * 100)}% of Claude use in peak hours this week` : 'Use Claude outside peak hours' });
+    out.push({ id: 'dodger', name: tr('Peak dodger'), icon: 'dodge', earned: total > 0 && share < 0.15,
+      progress: total ? Math.min(1, (1 - share) / 0.85) : 0, detail: total ? tr('$1% of Claude use in peak hours this week', Math.round(share * 100)) : tr('Use Claude outside peak hours') });
   }
 
   // Cache wizard: coding agents read ten times more from cache than fresh input this week.
@@ -67,16 +68,16 @@ export function achievements(st) {
     const cache = agentRows.reduce((a, r) => a + r.cacheRead, 0);
     const input = agentRows.reduce((a, r) => a + r.input, 0) || 1;
     const ratio = cache / input;
-    out.push({ id: 'cache', name: 'Cache wizard', icon: 'cache', earned: ratio >= 10,
-      progress: Math.min(1, ratio / 10), detail: `${ratio.toFixed(1)}x more cache reads than fresh input this week` });
+    out.push({ id: 'cache', name: tr('Cache wizard'), icon: 'cache', earned: ratio >= 10,
+      progress: Math.min(1, ratio / 10), detail: tr('$1x more cache reads than fresh input this week', ratio.toFixed(1)) });
   }
 
   // Million-token day.
   const perDay = {};
   for (const r of rows) perDay[r.hk.slice(0, 10)] = (perDay[r.hk.slice(0, 10)] || 0) + r.n;
   const best = Math.max(0, ...Object.values(perDay));
-  out.push({ id: 'million', name: 'Million-token day', icon: 'bolt', earned: best >= 1e6,
-    progress: Math.min(1, best / 1e6), detail: `Best day this week: ${Math.round(best / 1000).toLocaleString()}k tokens` });
+  out.push({ id: 'million', name: tr('Million-token day'), icon: 'bolt', earned: best >= 1e6,
+    progress: Math.min(1, best / 1e6), detail: tr('Best day this week: $1k tokens', Math.round(best / 1000).toLocaleString(locale())) });
 
   // On-budget streak.
   const budget = st.settings.budgets.daily;
@@ -89,8 +90,8 @@ export function achievements(st) {
       if ((all[d] || 0) <= budget && all[d] !== undefined) streak++;
       else break;
     }
-    out.push({ id: 'streak', name: streak ? `${streak}-day budget streak` : 'Budget streak', icon: 'streak', earned: streak >= 3,
-      progress: Math.min(1, streak / 3), detail: streak ? `${streak} days in a row within your daily budget` : 'Stay within your daily budget for three days' });
+    out.push({ id: 'streak', name: streak ? tr('$1-day budget streak', streak) : tr('Budget streak'), icon: 'streak', earned: streak >= 3,
+      progress: Math.min(1, streak / 3), detail: streak ? tr('$1 days in a row within your daily budget', streak) : tr('Stay within your daily budget for three days') });
   }
 
   // Steady hand: Claude's session never passed 90% this week.
@@ -101,9 +102,9 @@ export function achievements(st) {
     const enough = weekHist.length > 10;
     const kept = peakSession < 90;
     // Lost once the session passes 90%; the ring shows how much room was left before that.
-    out.push({ id: 'steady', name: 'Steady hand', icon: 'steady', earned: enough && kept,
+    out.push({ id: 'steady', name: tr('Steady hand'), icon: 'steady', earned: enough && kept,
       progress: !kept ? 0 : enough ? 1 : weekHist.length / 10,
-      detail: kept ? `Claude session peaked at ${Math.round(peakSession)}% this week` : `Claude session reached ${Math.round(peakSession)}% this week. Stay under 90% to earn it` });
+      detail: kept ? tr('Claude session peaked at $1% this week', Math.round(peakSession)) : tr('Claude session reached $1% this week. Stay under 90% to earn it', Math.round(peakSession)) });
   }
 
   return out.sort((a, b) => (b.earned - a.earned) || (b.progress - a.progress));

@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
-const KEEP = ['manifest.json', 'LICENSE', 'PRIVACY.md', 'src', 'icons', 'images', 'fonts', 'vendor'];
+const KEEP = ['manifest.json', '_locales', 'LICENSE', 'PRIVACY.md', 'src', 'icons', 'images', 'fonts', 'vendor'];
 const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'));
 const v = manifest.version;
 

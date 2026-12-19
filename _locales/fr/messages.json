@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "TokenPulse : suivi et analyse des jetons d'IA"
+  },
+  "extDescription": {
+    "message": "Voyez combien vous avez utilisé de vos limites de chat et de code IA, votre rythme et quand chacune se réinitialise. Privé, local."
+  }
+}

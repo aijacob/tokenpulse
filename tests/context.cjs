@@ -12,7 +12,7 @@ const OUT = process.argv[2] || path.join(os.tmpdir(), 'tp-context-shots');
 fs.mkdirSync(OUT, { recursive: true });
 execSync(`rm -rf ${EXT} && cp -r ${SRC} ${EXT}`);
 const man = JSON.parse(fs.readFileSync(`${EXT}/manifest.json`));
-man.host_permissions = man.optional_host_permissions;
+man.host_permissions = [...(man.host_permissions || []), ...(man.optional_host_permissions || [])];
 fs.writeFileSync(`${EXT}/manifest.json`, JSON.stringify(man));
 // Open shadow roots in this test copy only, so the test can find the buttons.
 const cs = `${EXT}/src/content/content.js`;

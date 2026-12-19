@@ -7,7 +7,7 @@ The text and answers used for the Chrome Web Store, Microsoft Edge Add-ons and O
 - **Name:** TokenPulse: AI Token Monitoring & Analytics
 - **Summary (132 characters max, taken from the manifest's description):** See how much of your AI chat and coding limits you have used, your pace, and when each one resets. Private, on your device.
 - **Category:** Productivity (Chrome: Productivity > Tools; Edge: Productivity; Opera: Productivity)
-- **Language:** English
+- **Language:** English, plus Arabic, Hindi, Spanish, French, German, Portuguese (Brazil), Japanese, Korean, Chinese (Simplified), Russian, Turkish and Indonesian. The name and summary in each language come from `_locales/`; the stores pick them up from the package. The long description in each language is in [store-listing-translations.md](store-listing-translations.md), to paste into each store's per-language field.
 - **Website:** https://github.com/aijacob/tokenpulse
 - **Support:** https://github.com/aijacob/tokenpulse/issues
 - **Support email:** aijacob@oldport.ae
@@ -42,11 +42,11 @@ Coding agents
 With the optional companion program, TokenPulse reads your local coding agent logs and shows the tokens used and what the same work would cost at API prices.
 
 Dashboard and alerts
-Tokens per day, your busiest hours, your heaviest chats and a week of limit history. Alerts at the thresholds you choose, when you run ahead of pace, before a nearly unused weekly limit resets, and on service outages. Light and dark themes.
+Tokens per day, your busiest hours, your heaviest chats and a week of limit history. Alerts at the thresholds you choose, when you run ahead of pace, before a nearly unused weekly limit resets, and on service outages. Light and dark themes, in 13 languages.
 
 Private by design
 • No account, server, analytics or tracking. Nothing is sent to the developer or anyone else.
-• Each site stays off until you turn it on and Chrome asks you to allow it.
+• Access only to the AI chat sites it supports. Turn off any you don't use in settings.
 • Message text is counted in memory and dropped. Only numbers and chat titles are kept, on your device.
 • Free and open source under the MIT licence. Supported sites and source code: https://github.com/aijacob/tokenpulse
 
@@ -64,7 +64,7 @@ TokenPulse shows how much of your AI chat and coding assistant usage limits you 
 - **scripting:** Registers TokenPulse's content scripts only on the AI sites the person turns on, so it has no access to any site until they allow it, and removes them when the site is turned off.
 - **sidePanel:** Lets the person keep the TokenPulse panel open in Chrome's side panel.
 - **nativeMessaging (optional):** Requested only if the person connects coding agents. It talks to TokenPulse's own companion program on their computer, which reads Claude Code, Codex and Gemini CLI usage logs and returns token counts. The companion opens no network connections.
-- **Host permissions (optional, one per site):** claude.ai, chatgpt.com, chat.openai.com, gemini.google.com, grok.com, perplexity.ai, chat.deepseek.com, chat.mistral.ai and copilot.microsoft.com are requested one at a time when the person turns that AI on. TokenPulse reads the usage limits the site reports for the signed-in account and counts tokens in the chat on the page. On claude.ai it can also read the open chat from claude.ai's own API (with the person's existing sign-in) to count files, tool results and project knowledge; the text is counted in memory and never stored. status.claude.com and status.openai.com are requested only if the person turns on service status, to read the public status summary.
+- **Host permissions:** claude.ai, chatgpt.com, chat.openai.com, gemini.google.com, grok.com, perplexity.ai, chat.deepseek.com, chat.mistral.ai, copilot.microsoft.com, kimi.com, kimi.ai and cursor.com, granted at install so every supported AI works from the start; the person can turn any of them off in settings. TokenPulse reads the usage limits the site reports for the signed-in account and counts tokens in the chat on the page. On claude.ai it can also read the open chat from claude.ai's own API (with the person's existing sign-in) to count files, tool results and project knowledge; the text is counted in memory and never stored. On cursor.com it reads the plan usage the site's own dashboard shows. status.claude.com and status.openai.com are optional, requested only if the person turns on service status, to read the public status summary.
 - **Remote code:** No. All code is in the package. Nothing is downloaded or evaluated at runtime.
 
 ## Data use (Chrome privacy practices)
@@ -78,7 +78,7 @@ TokenPulse shows how much of your AI chat and coding assistant usage limits you 
 
 ## Notes for reviewers
 
-To test: install, open settings, turn on Claude (or ChatGPT) and allow the site, then open claude.ai while signed in. The limits appear in the message box, the left panel and the popup. No test account is needed beyond a free account on any of the supported AI sites. Coding agents need the optional companion from https://github.com/aijacob/tokenpulse/releases.
+To test: install, then open claude.ai (or any supported AI site) while signed in. Every AI is on by default. The limits appear in the message box, the left panel and the popup. No test account is needed beyond a free account on any of the supported AI sites. Coding agents need the optional companion from https://github.com/aijacob/tokenpulse/releases.
 
 ## Images
 

@@ -51,6 +51,9 @@ jobs:
       - name: Self-audit
         if: steps.v.outputs.publish == 'true'
         run: node scripts/audit.mjs
+      - name: Translations
+        if: steps.v.outputs.publish == 'true'
+        run: node scripts/i18n.mjs
       - name: Build packages
         if: steps.v.outputs.publish == 'true'
         run: |

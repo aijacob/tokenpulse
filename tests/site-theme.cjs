@@ -3,7 +3,7 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 // Checks that the pill takes a site's dark colours, then follows it to light. Usage: node tests/site-theme.cjs <out-dir>
 const SRC = path.resolve(__dirname, '..');
 const EXT = path.join(os.tmpdir(), 'tp-site'); execSync(`rm -rf ${EXT} && cp -r ${SRC} ${EXT}`);
-const man = JSON.parse(fs.readFileSync(`${EXT}/manifest.json`)); man.host_permissions = man.optional_host_permissions; fs.writeFileSync(`${EXT}/manifest.json`, JSON.stringify(man));
+const man = JSON.parse(fs.readFileSync(`${EXT}/manifest.json`)); man.host_permissions = [...(man.host_permissions || []), ...(man.optional_host_permissions || [])]; fs.writeFileSync(`${EXT}/manifest.json`, JSON.stringify(man));
 const OUT = process.argv[2]; fs.mkdirSync(OUT, { recursive: true });
 const page = (theme) => `<!doctype html><html class="${theme}"><head><title>Old Port launch plan - ChatGPT</title><style>
 html.dark body { background: #212121; color: #ECECEC; font-family: Georgia, serif; }

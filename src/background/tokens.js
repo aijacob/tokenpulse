@@ -11,6 +11,7 @@ import * as db from './db.js';
 import { fire } from './notify.js';
 import { budgetPace, dayElapsed } from '../lib/pace.js';
 import { byId } from '../lib/providers.js';
+import { tr, locale } from '../lib/i18n.js';
 
 const DAY = 24 * 3600 * 1000;
 let keyPromise = null;
@@ -127,11 +128,11 @@ async function checkBudgets(provider, settings) {
     if (!p) continue;
     const crossed = [...settings.notify.thresholds].reverse().find((t) => p.used >= t);
     if (crossed) {
-      await fire(settings, `budget|${c.id}|${today}|${crossed}`, `Token budget for ${c.name}: ${Math.round(p.used)}% used`,
-        `${c.spent.toLocaleString()} of ${c.budget.toLocaleString()} tokens today.`);
+      await fire(settings, `budget|${c.id}|${today}|${crossed}`, tr('Token budget for $1: $2% used', c.name, Math.round(p.used)),
+        tr('$1 of $2 tokens today.', c.spent.toLocaleString(locale()), c.budget.toLocaleString(locale())));
     } else if (p.status === 'ahead' && p.used >= 40) {
-      await fire(settings, `budget-pace|${c.id}|${today}`, `Ahead of pace on today's ${c.name} budget`,
-        `${Math.round(p.used)}% of the budget used with ${Math.round(100 - p.elapsed)}% of your day left.`);
+      await fire(settings, `budget-pace|${c.id}|${today}`, tr('Ahead of pace on today\'s $1 budget', c.name),
+        tr('$1% of the budget used with $2% of your day left.', Math.round(p.used), Math.round(100 - p.elapsed)));
     }
   }
 }

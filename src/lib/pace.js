@@ -3,17 +3,20 @@
 // used and elapsed are both shares from 0 to 100: how much of the limit is gone, and how much of
 // its window has passed. Spending evenly keeps the two together.
 
+import { tr, N_ } from './i18n.js';
 const AHEAD_MARGIN = 5;    // points ahead of the clock before it counts as ahead
 const BEHIND_MARGIN = 10;  // points behind the clock before it counts as behind
 const EARLY = 3;           // too early in a window to judge
 
-export const PACE_TEXT = {
-  ahead: { label: 'Ahead of pace', detail: 'Using it faster than the clock. At this rate it runs out before it resets.' },
-  ontrack: { label: 'On track', detail: 'Using it at about the rate the window allows.' },
-  behind: { label: 'Behind pace', detail: 'Using it slower than the clock, so there is room to spare.' },
-  done: { label: 'Limit reached', detail: 'Nothing left until it resets.' },
-  unknown: { label: 'Too early to tell', detail: 'Not enough of the window has passed to judge.' },
+const PACE_EN = {
+  ahead: { label: N_('Ahead of pace'), detail: N_('Using it faster than the clock. At this rate it runs out before it resets.') },
+  ontrack: { label: N_('On track'), detail: N_('Using it at about the rate the window allows.') },
+  behind: { label: N_('Behind pace'), detail: N_('Using it slower than the clock, so there is room to spare.') },
+  done: { label: N_('Limit reached'), detail: N_('Nothing left until it resets.') },
+  unknown: { label: N_('Too early to tell'), detail: N_('Not enough of the window has passed to judge.') },
 };
+// Read when shown, so the text follows the language chosen after this module loaded.
+export const PACE_TEXT = Object.fromEntries(Object.entries(PACE_EN).map(([k, v]) => [k, { get label() { return tr(v.label); }, get detail() { return tr(v.detail); } }]));
 
 export function paceStatus(used, elapsed) {
   if (!Number.isFinite(used)) return 'unknown';

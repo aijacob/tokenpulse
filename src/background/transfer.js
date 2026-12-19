@@ -2,7 +2,11 @@
 // the message box of a new chat on the other site, held in memory for that one tab only and never
 // stored. Reading a chat's page uses none of the account's usage, so this works after a limit is hit.
 
-import { chatUrl, newChatUrl } from '../lib/providers.js';
+import { chatUrl, newChatUrl, cursorLink } from '../lib/providers.js';
+import * as db from './db.js';
+
+// The Kimi address the person last used (kimi.ai or kimi.com), since each has its own sign-in.
+const originFor = async (p) => (p === 'kimi' ? db.get('origin:kimi', null) : null);
 
 const pending = new Map(); // tab id -> { text, at, from }
 // Which chat each moved-to tab came from, so its reply can go back: tab id -> { provider, tabId, url, task }
@@ -14,10 +18,20 @@ chrome.tabs.onRemoved.addListener((id) => { pending.delete(id); links.delete(id)
 
 // Opens a new chat on `to` and leaves the text for that tab's content script to pick up.
 // `from` is the chat it came from ({ provider, tabId, url, task }), for the way back.
-export async function openWith(to, text, from = null, url = newChatUrl(to)) {
+export async function openWith(to, text, from = null, url = null) {
+  url ||= newChatUrl(to, await originFor(to));
   if (!url) return false;
   const tab = await chrome.tabs.create({ url, active: true });
   pending.set(tab.id, { text, at: Date.now(), from });
+  return true;
+}
+
+// Cursor: its prompt link opens the app with the text filled in, unsent. Nothing waits in a tab,
+// and there is no way back, since the reply is in the app rather than a web page.
+export async function openCursor(text) {
+  const url = cursorLink(text);
+  if (!url) return false;
+  await chrome.tabs.create({ url, active: true });
   return true;
 }
 
@@ -54,15 +68,15 @@ export async function back(tabId, text) {
 
 // Reads a chat TokenPulse has seen before: opens it in a background tab, asks the content script
 // there for a hand-off once the messages stop loading, then closes the tab.
-export async function readChat(provider, chatId) {
-  const url = chatUrl(provider, chatId);
+export async function readChat(provider, chatId, to = null) {
+  const url = chatUrl(provider, chatId, await originFor(provider));
   if (!url) return null;
   const tab = await chrome.tabs.create({ url, active: false });
   try {
     let last = null;
     for (let i = 0; i < 30; i++) {
       await wait(1000);
-      const r = await chrome.tabs.sendMessage(tab.id, { type: 'tp:transcript' }, { frameId: 0 }).catch(() => null);
+      const r = await chrome.tabs.sendMessage(tab.id, { type: 'tp:transcript', to }, { frameId: 0 }).catch(() => null);
       if (r?.n > 0 && last?.n === r.n && last.text.length === r.text.length) return r;
       last = r;
     }
