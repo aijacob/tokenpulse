@@ -191,9 +191,14 @@
   function scheduleContext() {
     clearTimeout(contextTimer);
     contextTimer = setTimeout(() => {
-      let total = 0, n = 0;
-      for (const node of liveNodes) { const t = tracked.get(node); if (t?.tokens) { total += t.tokens; n += 1; } }
-      pill.chatTokens(total);
+      let total = 0, n = 0, mine = 0, theirs = 0;
+      for (const node of liveNodes) {
+        const t = tracked.get(node);
+        if (!t?.tokens) continue;
+        total += t.tokens; n += 1;
+        if (t.role === 'user') mine += t.tokens; else theirs += t.tokens;
+      }
+      pill.chatTokens(total, { mine, theirs, messages: n });
       if (total !== lastContext && chat) {
         lastContext = total;
         send({ type: 'tok:context', chatId: chat, title: title(), tokens: total, messages: n });
@@ -207,7 +212,7 @@
   // ---------- the pill ----------
 
   const pill = (() => {
-    let root, box, state = null, chatTotal = 0, expanded = false, dismissed = false;
+    let root, box, state = null, chatTotal = 0, chatParts = null, expanded = false, dismissed = false, quickOpen = false;
     let costText = '', costUntil = 0;
 
     const css = `
@@ -468,7 +473,7 @@
         p.title = lead ? `${lead.title}: ${Math.round(lead.percent)}% used with ${Math.round(lead.elapsed ?? 0)}% of the window gone` : 'Against your daily token budget';
         row.append(p);
       }
-      if (items.chat !== false && chatTotal > 0) {
+      if (items.chat !== false && chatTotal > 0 && P.topMeter === false) {
         const share = items.context !== false && state.context ? Math.round((chatTotal / state.context) * 100) : null;
         const c = stat('This chat', `${short(chatTotal)} tokens${share !== null ? `, ${Math.max(1, share)}%` : ''}`);
         if (share !== null) c.title = `About ${Math.max(1, share)}% of the roughly ${short(state.context)}-token conversation length this app works with. Long chats get slower and forget early details; start a new one when this nears 100%.`;
@@ -564,6 +569,7 @@
       .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 8px 2px 2px; white-space: nowrap; }
       .grp { display: inline-flex; align-items: center; gap: 8px; }
       .bar .track { width: 44px; }
+.bar:empty { display: none; }
       .bar .later { display: none; }
       .bar:hover .later, .bar:focus-within .later { display: inline; }
 
@@ -581,6 +587,17 @@
       .rh .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .note { margin-top: 4px; font-size: 11.5px; }
       .today { padding: 8px 10px 0; }
+      .quick { display: grid; gap: 10px; margin: 4px 10px 8px; padding: 10px; border-radius: 10px; background: var(--hover); }
+      .qlabel { font-size: 11.5px; margin-bottom: 5px; }
+      .seg { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--track); }
+      .seg button { flex: 1; height: 24px; font-size: 12px; color: var(--muted); border-radius: 6px; }
+      .seg button.on { background: var(--chip-on, color-mix(in srgb, currentColor 16%, transparent)); color: currentColor; }
+      .qall { justify-content: flex-start; font-size: 12px; padding: 2px 0; }
+      .qall:hover { background: none; text-decoration: underline; }
+      .chip { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; padding: 5px 12px; border-radius: 999px;
+              background: color-mix(in srgb, currentColor 7%, var(--chip-bg, transparent)); box-shadow: 0 0 0 1px var(--track); }
+      .chip .big { font-weight: 600; }
+      .chip .sep { width: 1px; height: 10px; background: var(--track); margin: 0 4px; align-self: center; }
       @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
     `;
     const docks = { bar: null, side: null };
@@ -675,7 +692,7 @@
         }
         if (state.blocked) wrap.append(el('span', 'grp pace done', `${state.blocked.label} limit reached${state.blocked.resetsAt ? ` until ${clock(state.blocked.resetsAt)}` : ''}`));
       }
-      if (items.chat !== false && chatTotal > 0) {
+      if (items.chat !== false && chatTotal > 0 && P.topMeter === false) {
         const share = items.context !== false && state.context ? Math.max(1, Math.round((chatTotal / state.context) * 100)) : null;
         const g = el('span', 'grp');
         if (share !== null) g.title = `About ${share}% of the roughly ${short(state.context)}-token conversation length this app works with.`;
@@ -691,6 +708,80 @@
       if (items.peak !== false && state.peak?.active) wrap.append(el('span', 'grp peak', `Peak hours until ${clock(state.peak.end)}`));
       if (costText && Date.now() < costUntil) wrap.append(el('span', 'grp muted', costText));
       return wrap;
+    }
+
+    // Quick display options, right in the left panel. Each change is saved like any other setting.
+    function quickSettings() {
+      const P = state.pill || {};
+      const q = el('div', 'quick');
+      const choose = (label, value, options, onPick) => {
+        const g = el('div', 'qg');
+        g.append(el('div', 'qlabel muted', label));
+        const seg = el('div', 'seg');
+        seg.setAttribute('role', 'radiogroup');
+        seg.setAttribute('aria-label', label);
+        for (const [v, text] of options) {
+          const b = el('button', v === value ? 'on' : null, text);
+          b.type = 'button';
+          b.setAttribute('role', 'radio');
+          b.setAttribute('aria-checked', String(v === value));
+          b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onPick(v); });
+          seg.append(b);
+        }
+        g.append(seg);
+        return g;
+      };
+      const apply = (patch) => {
+        state.pill = { ...state.pill, ...patch };
+        render();
+        send({ type: 'tp:prefs', ...patch });
+      };
+      const where = P.show === false ? 'off' : P.placement === 'floating' ? 'floating' : 'composer';
+      q.append(
+        choose('Show limits', where, [['composer', 'Message box'], ['floating', 'Pill'], ['off', 'Off']],
+          (v) => apply(v === 'off' ? { show: false } : { show: true, placement: v })),
+        choose('Tokens at the top of each chat', P.topMeter === false ? 'off' : 'on', [['on', 'On'], ['off', 'Off']], (v) => apply({ topMeter: v === 'on' })),
+      );
+      const all = el('button', 'qall', 'All settings');
+      all.type = 'button';
+      all.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); send({ type: 'tp:open', what: 'settings' }); });
+      q.append(all);
+      return q;
+    }
+
+    // ---------- the token meter at the top of each chat ----------
+
+    let top = null;
+    // Exact for ChatGPT, whose tokenizer TokenPulse uses; a close estimate elsewhere.
+    const EXACT = provider === 'chatgpt';
+    const AI_NAME = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', grok: 'Grok', perplexity: 'Perplexity', deepseek: 'DeepSeek', mistral: 'Le Chat', copilot: 'Copilot' }[provider] || 'Replies';
+    const full = (n) => Math.round(n).toLocaleString();
+    function placeTop() {
+      const P = state?.pill || {};
+      const want = state && P.show !== false && P.topMeter !== false && adapter.onChat() && chatTotal > 0 && !(P.hideOn || []).includes(provider);
+      if (!want) { if (top?.host.isConnected) top.host.remove(); return; }
+      if (!top) {
+        top = dockHost('tokenpulse-top');
+        top.host.style.cssText = 'position:fixed;z-index:2147482999;top:10px;left:50%;transform:translateX(-50%);';
+      }
+      if (!top.host.isConnected) (document.body || document.documentElement).append(top.host);
+      // Centre it over the conversation column, which the message box marks.
+      const input = adapter.composerInput?.();
+      const r = input?.getBoundingClientRect();
+      if (r && r.width > 200) top.host.style.left = `${Math.round(r.left + r.width / 2)}px`;
+      const { wrap } = top;
+      wrap.dataset.theme = (look?.dark ?? darkAt(document.body)) ? 'dark' : 'light';
+      wrap.style.setProperty('--chip-bg', `rgb(${(look?.bg || [255, 255, 255]).slice(0, 3).join(' ')})`);
+      const chip = el('div', 'chip');
+      const exact = EXACT ? '' : '~';
+      chip.title = `${full(chatTotal)} tokens in this conversation so far, ${EXACT ? 'counted with the same tokenizer ChatGPT uses' : 'estimated with OpenAI\'s o200k tokenizer, since this AI\'s tokenizer is not public'}. Only text on the page is counted: files, images, web results and hidden reasoning are not.`;
+      chip.append(el('span', 'big num', `${exact}${full(chatTotal)}`), el('span', 'muted', 'tokens in this chat'));
+      if (chatParts) {
+        chip.append(el('span', 'sep'), el('span', 'muted', 'You'), el('span', 'num', `${exact}${full(chatParts.mine)}`),
+          el('span', 'muted', AI_NAME), el('span', 'num', `${exact}${full(chatParts.theirs)}`),
+          el('span', 'muted num', `${chatParts.messages} messages`));
+      }
+      wrap.replaceChildren(chip);
     }
 
     // A heading that folds the section, then one compact row per limit.
@@ -714,13 +805,16 @@
       });
       const dash = icon(['M4 19V5', 'M4 19h16', 'M8 15l4-5 3 3 5-6'], 'Open the TokenPulse dashboard');
       dash.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openDash(); });
-      const gear = icon(['M4 7h10M18 7h2M4 17h4M12 17h8', 'M16 5a2 2 0 1 1 0 4a2 2 0 1 1 0-4z', 'M10 15a2 2 0 1 1 0 4a2 2 0 1 1 0-4z'], 'TokenPulse settings');
-      gear.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); send({ type: 'tp:open', what: 'settings' }); });
+      const gear = icon(['M4 7h10M18 7h2M4 17h4M12 17h8', 'M16 5a2 2 0 1 1 0 4a2 2 0 1 1 0-4z', 'M10 15a2 2 0 1 1 0 4a2 2 0 1 1 0-4z'], 'TokenPulse display options');
+      gear.setAttribute('aria-expanded', String(quickOpen));
+      gear.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); quickOpen = !quickOpen; render(); });
       head.append(t, dash, gear);
       wrap.append(head);
+      if (quickOpen) wrap.append(quickSettings());
       if (collapsed) return wrap;
 
       const rows = el('div', 'rows');
+      if (!list.length && !state.blocked) rows.append(el('div', 'note muted', `${AI_NAME} isn't reporting any usage limits right now.`));
       for (const l of list) {
         const row = el('div', 'row');
         const name = shortName(l);
@@ -752,9 +846,15 @@
       if (box2) {
         if (!docks.bar) docks.bar = dockHost('tokenpulse-bar');
         const { host, wrap } = docks.bar;
-        if (host.parentElement !== box2 || host !== box2.lastElementChild) {
-          host.style.cssText = 'display:block;width:100%;flex-basis:100%;grid-column:1/-1;order:999;box-sizing:border-box;';
-          box2.append(host);
+        // A one-line, pill-shaped box (ChatGPT) gets the bar just below it; a taller box (Claude) holds it inside.
+        const cs = getComputedStyle(box2);
+        const inline = cs.display.includes('flex') && !cs.flexDirection.startsWith('column') && box2.getBoundingClientRect().height < 80;
+        const placed = inline ? host.previousElementSibling === box2 : host.parentElement === box2 && host === box2.lastElementChild;
+        if (!placed) {
+          host.style.cssText = inline
+            ? 'display:block;width:100%;box-sizing:border-box;padding:0 14px;'
+            : 'display:block;width:100%;flex-basis:100%;grid-column:1/-1;order:999;box-sizing:border-box;';
+          if (inline) box2.after(host); else box2.append(host);
         }
         wrap.dataset.theme = darkAt(host) ? 'dark' : 'light';
         wrap.replaceChildren(barContent());
@@ -762,7 +862,7 @@
       } else if (docks.bar?.host.isConnected) docks.bar.host.remove();
       // Section in the left panel
       const anchor = !off && P.sidebar !== false ? adapter.navAnchor?.() : null;
-      const hasData = (state.all?.length || state.limits?.length || state.blocked);
+      const hasData = true;
       if (anchor && hasData) {
         if (!docks.side) docks.side = dockHost('tokenpulse-side');
         const { host, wrap } = docks.side;
@@ -773,6 +873,7 @@
         wrap.dataset.theme = darkAt(host) ? 'dark' : 'light';
         wrap.replaceChildren(sideContent());
       } else if (docks.side?.host.isConnected) docks.side.host.remove();
+      placeTop();
       return docked;
     }
 
@@ -782,9 +883,9 @@
       if (!box || !state) return;
       const P = state.pill || {};
       const off = P.show === false || (P.hideOn || []).includes(provider);
-      const barGone = P.placement !== 'floating' && !off && !(docks.bar?.host.isConnected && !docks.bar.host.nextElementSibling);
+      const barGone = P.placement !== 'floating' && !off && !docks.bar?.host.isConnected;
       const sideGone = P.sidebar !== false && !off && !docks.side?.host.isConnected;
-      if (!barGone && !sideGone) return;
+      if (!barGone && !sideGone) { placeTop(); return; }
       const docked = drawDocks(off);
       if (docked !== lastDocked) { lastDocked = docked; render(); }
     }, 1500);
@@ -839,8 +940,9 @@
       render();
     }
 
-    function chatTokens(n) {
+    function chatTokens(n, parts) {
       chatTotal = n;
+      chatParts = parts || null;
       render();
     }
 

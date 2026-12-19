@@ -36,14 +36,34 @@ h4 { color: #9a9a95; font-weight: 400; margin: 18px 10px 6px; font-size: 12px; }
 </style></head><body>
 <nav>${link('/new', 'New chat')}<div class="menu">${link('/recents', 'Chats')}${link('/projects', 'Projects')}${link('/artifacts', 'Artifacts')}${link('/code', 'Code')}${link('/customize', 'Plugins')}</div>
 <h4>Starred</h4>${link('/chat/aaaaaaaa-0000-0000-0000-000000000001', 'Old Port company profile')}${link('/chat/aaaaaaaa-0000-0000-0000-000000000002', 'oldport.ae site fixes')}</nav>
-<main><h1 style="font-family:Georgia,serif;font-weight:400">What's cooking, Athul?</h1>
+<main><div style="width:640px;margin-bottom:24px"><div data-testid="user-message">Plan the Old Port Solutions launch week for oldport.ae.</div><div class="font-claude-response">${'Old Port Solutions launch week covers the website, three LinkedIn posts and a short video. '.repeat(12)}</div></div>
 <div class="box"><fieldset style="border:0;margin:0;padding:0"><div class="ed" contenteditable="true" data-testid="chat-input">How can I help you today?</div></fieldset>
 <div class="tools"><span>+</span><span>Fable 5.2 High</span></div></div></main>
 <script>document.cookie='lastActiveOrg=${ORG}; path=/';</script></body></html>`;
 
+const cgLink = (href, text) => `<div><a href="${href}" style="display:block;padding:8px 10px;color:inherit;text-decoration:none">${text}</a></div>`;
+const chatgpt = `<!doctype html><html><head><title>Old Port launch plan - ChatGPT</title><style>
+body { margin: 0; background: #000; color: #ECECEC; font-family: system-ui, sans-serif; font-size: 14px; display: flex; height: 100vh; }
+aside { width: 300px; background: #0d0d0d; height: 100vh; padding: 8px; box-sizing: border-box; }
+main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 30px; }
+.composer { width: 760px; height: 52px; border-radius: 26px; background: #1b1b1b; box-shadow: rgba(255,255,255,.2) 0 0 0 1px; display: flex; align-items: center; padding: 0 16px; box-sizing: border-box; }
+.pm { flex: 1; outline: none; }
+</style></head><body>
+<aside><nav aria-label="Chat history"><div class="menu"><div><button style="all:unset;display:block;padding:8px 10px">New chat</button></div>${cgLink('/images', 'Images')}<div><button style="all:unset;display:block;padding:8px 10px">Library</button></div><div><button style="all:unset;display:block;padding:8px 10px">More</button></div></div>
+<div style="color:#888;padding:16px 10px 6px">Recents</div>${cgLink('/c/6b262bc8-56c4-83eb-a44e-2f7b85217557', 'Old Port launch plan')}${cgLink('/c/6b2541de-5280-83eb-8cad-1a7a307b0e8a', 'oldport.ae hero copy')}</nav></aside>
+<main><div style="width:760px;flex:1;padding-top:80px">
+<div data-user-message-bubble="true"><div class="whitespace-pre-wrap">Write three LinkedIn posts for the Old Port Solutions launch.</div></div>
+<div data-response-body="c23f82d7"><p>${'Old Port Solutions helps brands across the UAE with strategy, design and media. '.repeat(10)}</p></div></div>
+<div class="composer"><div class="ProseMirror pm" contenteditable="true" role="textbox" aria-label="Ask ChatGPT"></div><span>Think</span></div></main></body></html>`;
+
 (async () => {
   const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'tpd-')), {
     headless: true, channel: 'chromium', args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`], viewport: { width: 1440, height: 820 },
+  });
+  await ctx.route('https://chatgpt.com/**', (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname.startsWith('/backend-api/')) return route.fulfill({ json: {} });
+    return route.fulfill({ contentType: 'text/html', body: chatgpt });
   });
   await ctx.route('https://claude.ai/**', (route) => {
     const u = new URL(route.request().url());
@@ -59,12 +79,12 @@ h4 { color: #9a9a95; font-weight: 400; margin: 18px 10px 6px; font-size: 12px; }
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto('https://claude.ai/new');
+  await p.goto('https://claude.ai/chat/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
   await p.waitForTimeout(5000);
   const tags = await p.evaluate(() => ({
     bar: !!document.querySelector('.box tokenpulse-bar'),
     side: document.querySelector('tokenpulse-side')?.previousElementSibling?.className || null,
-    pillHidden: true,
+    top: !!document.querySelector('tokenpulse-top'),
   }));
   console.log('docks', JSON.stringify(tags), 'errors', errs.join(' | ') || 'none');
   await p.screenshot({ path: `${OUT}/claude-docks.png` });
@@ -106,5 +126,29 @@ h4 { color: #9a9a95; font-weight: 400; margin: 18px 10px 6px; font-size: 12px; }
   await p.mouse.move(1180, 690);
   await p.waitForTimeout(300);
   await p.screenshot({ path: `${OUT}/claude-floating-hover.png`, clip: { x: 640, y: 640, width: 800, height: 180 } });
+  // ChatGPT with its December 2026 markup
+  await opt.evaluate((sv) => chrome.runtime.sendMessage({ type: 'ui:set-settings', settings: { ...sv, pill: { ...sv.pill, placement: 'composer' } } }), s);
+  const g = await ctx.newPage();
+  const gerr = [];
+  g.on('pageerror', (e) => gerr.push(e.message));
+  await g.goto('https://chatgpt.com/c/6b262bc8-56c4-83eb-a44e-2f7b85217557');
+  await g.waitForTimeout(6000);
+  const gstate = await g.evaluate(() => ({
+    barAfterComposer: document.querySelector('.composer')?.nextElementSibling?.tagName === 'TOKENPULSE-BAR',
+    sideAfterMenu: document.querySelector('tokenpulse-side')?.previousElementSibling?.className === 'menu',
+    top: !!document.querySelector('tokenpulse-top'),
+  }));
+  const reading = await sw.evaluate(async () => {
+    const req = indexedDB.open('tokenpulse');
+    const db = await new Promise((r) => { req.onsuccess = () => r(req.result); });
+    return new Promise((r) => { const q = db.transaction('kv').objectStore('kv').get('reading'); q.onsuccess = () => r(q.result?.chatgpt); });
+  });
+  console.log('chatgpt', JSON.stringify(gstate), 'messages found', reading?.found, 'errors', gerr.join(' | ') || 'none');
+  await g.screenshot({ path: `${OUT}/chatgpt-docks.png` });
+  // Quick options in the left panel
+  const sideBox = await g.evaluate(() => { const r = document.querySelector('tokenpulse-side').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width }; });
+  await g.mouse.click(sideBox.x + sideBox.w - 22, sideBox.y + 19);
+  await g.waitForTimeout(500);
+  await g.screenshot({ path: `${OUT}/chatgpt-quick.png`, clip: { x: 0, y: 0, width: 320, height: 420 } });
   await ctx.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1,7 +1,7 @@
-// Claude's peak hours: on weekdays from 05:00 to 11:00 Pacific time, a 5-hour session drains
-// faster on Free, Pro, Max and Team chat plans (claude.ai, desktop, mobile, Cowork). Weekly limits
-// don't change. Anthropic announced this in March 2026; its help centre no longer lists the window,
-// so the schedule is a setting the person can change.
+// Claude's peak hours: on weekdays from 05:00 to 11:00 Pacific time, the 5-hour session limit runs
+// out faster on Free, Pro and Max chat. Weekly limits don't change. Anthropic announced this on X on
+// 26 March 2026 and has not put it in its help centre, so the schedule is a setting the person can
+// change. Sources are listed in PEAK_FACTS below.
 
 export const DEFAULT_PEAK = {
   enabled: true,
@@ -69,3 +69,18 @@ export function peakNow(cfg = DEFAULT_PEAK, now = Date.now()) {
 export function isPeak(t, cfg = DEFAULT_PEAK) {
   return peakWindows(cfg, t - 24 * 60 * MIN, 2).some((w) => t >= w.start && t < w.end);
 }
+
+// What each AI maker has said about peak hours, and nothing more. Checked 19 December 2026.
+// Only Claude has a published schedule. Every other AI here has none, which TokenPulse shows as
+// "None published" instead of guessing.
+export const PEAK_FACTS = {
+  claude: {
+    published: true,
+    effect: 'Free, Pro and Max chat: the 5-hour session limit runs out faster. Weekly limits are not affected. Claude Code on Pro and Max has been exempt since 6 May 2026, and verified Ultra accounts have no 5-hour limit.',
+    sources: [
+      { label: 'Anthropic, on X, 26 March 2026', url: 'https://x.com/trq212/status/2037254607001559305' },
+      { label: 'Anthropic news, 6 May 2026', url: 'https://www.anthropic.com/news/higher-limits-spacex' },
+      { label: 'Claude Help Center, Ultra plan', url: 'https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan' },
+    ],
+  },
+};

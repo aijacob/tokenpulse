@@ -7,6 +7,7 @@ import {
 } from './common.js';
 import {
   limitGroups, tokenSummary, heaviestChats, peakInfo, agentsView, hideName, pulseHours, comparisons, PROVIDER_NAMES,
+  peakUsage,
 } from './model.js';
 import { achievements, BADGE_ICONS } from './achievements.js';
 
@@ -418,7 +419,21 @@ function peakSection(st) {
   return h('section', { class: 'sec', 'aria-labelledby': 'h-peak' },
     h('div', { class: 'shead' }, h('h2', { id: 'h-peak' }, 'Claude peak hours')),
     h('p', { class: 'peakline' }, line),
-    h('p', { class: 'peaknote muted' }, `Weekdays ${cfg.start} to ${cfg.end} ${cfg.timeZone.replace(/_/g, ' ')} time. A 5-hour session runs out faster then; weekly limits are not affected.`));
+    h('p', { class: 'peaknote muted' }, `Weekdays ${cfg.start} to ${cfg.end} ${cfg.timeZone.replace(/_/g, ' ')} time. A 5-hour session runs out faster then on Free, Pro and Max chat; weekly limits are not affected.`),
+    peakLine(st));
+}
+
+// Your own share of use in peak hours this week, from measured readings only.
+function peakLine(st) {
+  const u = peakUsage(st, 7);
+  if (!u) return null;
+  const parts = [];
+  const share = (b) => (b.peak + b.off ? Math.round((b.peak / (b.peak + b.off)) * 100) : null);
+  const c = u.claude;
+  if (c && c.peak.sum + c.off.sum > 0) parts.push(`${Math.round((c.peak.sum / (c.peak.sum + c.off.sum)) * 100)}% of your measured Claude session use`);
+  if (share(u.chats) !== null) parts.push(`${share(u.chats)}% of your chat tokens`);
+  if (!parts.length) return null;
+  return h('p', { class: 'peaknote' }, `Last 7 days in peak hours: ${parts.join(' and ')}.`);
 }
 
 // ---------- page ----------

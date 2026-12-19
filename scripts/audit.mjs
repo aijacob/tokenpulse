@@ -65,6 +65,7 @@ const BANNED = [
 // The opt-in service status check may name the two public status pages, and only in these files.
 const STATUS_HOSTS = ['status.claude.com', 'status.openai.com'];
 const STATUS_FILES = ['src/background/status.js', 'src/options/options.js'];
+const CITE_HOSTS = ['x.com', 'www.anthropic.com', 'support.claude.com'];
 let clean = true;
 for (const f of files) {
   const src = readFileSync(f, 'utf8');
@@ -76,7 +77,10 @@ for (const f of files) {
   // Every absolute URL in code must be an AI site or a standard namespace.
   for (const [, host] of src.matchAll(/https:\/\/([a-z0-9.-]+)/gi)) {
     const statusOk = STATUS_HOSTS.includes(host) && STATUS_FILES.includes(rel.replace(/\\/g, '/'));
-    if (!AI_HOSTS.includes(host) && host !== 'www.w3.org' && !statusOk) { fail(`${rel} references ${host}`); clean = false; }
+    // Peak-hours facts cite their sources as links people can open; nothing ever fetches them
+    // (the fetch check below still allows network code only in net.js, status.js and content.js).
+    const citeOk = CITE_HOSTS.includes(host) && rel.replace(/\\/g, '/') === 'src/lib/peak.js';
+    if (!AI_HOSTS.includes(host) && host !== 'www.w3.org' && !statusOk && !citeOk) { fail(`${rel} references ${host}`); clean = false; }
   }
 }
 if (clean) pass(`No HTML injection, no string eval, no chrome.storage, no third-party URLs in ${files.length} source files`);
