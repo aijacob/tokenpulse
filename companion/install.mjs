@@ -16,9 +16,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HOST = 'com.oldport.tokenpulse';
-// The id fixed by TokenPulse's manifest key (GitHub install), then the Edge Add-ons and Opera add-ons ids.
-// The Chrome Web Store id is passed with --extension-id until it is known.
-const DEFAULT_IDS = ['dihlnjgcppnbkmbhdhcbnneidlmdihae', 'lkagoedebhhngphdhlhcfbmfajbkpfap', 'flgaohkjlbcfapledljnfmccbjegfbka'];
+// The id fixed by TokenPulse's manifest key (GitHub install), then the Chrome Web Store, Edge Add-ons
+// and Opera add-ons ids.
+const DEFAULT_IDS = ['dihlnjgcppnbkmbhdhcbnneidlmdihae', 'mbbiehiphkomdoponnegoibdjfjkbfpm', 'lkagoedebhhngphdhlhcfbmfajbkpfap', 'flgaohkjlbcfapledljnfmccbjegfbka'];
 const FIREFOX_ID = 'tokenpulse@oldport.ae';
 const FILES = ['host.mjs', 'summary.mjs', 'readers.mjs', 'codex-limits.mjs'];
 const here = dirname(fileURLToPath(import.meta.url));

@@ -60,4 +60,4 @@ The workflow uploads the source archive with each version, because `vendor/o200k
 4. **Privacy:** copy the single purpose, every permission justification, "No" for remote code, and the data use answers from [store-listing.md](store-listing.md). Privacy policy URL: `https://github.com/aijacob/tokenpulse/blob/main/PRIVACY.md`.
 5. **Distribution:** Free, Public, all regions.
 6. Click **Submit for review**.
-7. Copy the item ID from the Package page and save it as `CWS_ITEM_ID`. From then on, every version bump publishes itself.
+7. Save the item ID, `mbbiehiphkomdoponnegoibdjfjkbfpm`, as the `CWS_ITEM_ID` secret. From then on, every version bump publishes itself.
