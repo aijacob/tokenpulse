@@ -542,49 +542,46 @@
 
     const DOCK_CSS = `
       :host { all: initial; display: block; font: inherit; color: inherit; }
-      .w { font: inherit; font-size: 12px; line-height: 16px; color: var(--ink); --ink: currentColor;
-           --muted: color-mix(in srgb, currentColor 62%, transparent); --track: color-mix(in srgb, currentColor 14%, transparent);
-           --line: color-mix(in srgb, currentColor 12%, transparent); }
+      .w { font: inherit; font-size: 12px; line-height: 16px; color: currentColor;
+           --muted: color-mix(in srgb, currentColor 58%, transparent); --track: color-mix(in srgb, currentColor 13%, transparent);
+           --hover: color-mix(in srgb, currentColor 8%, transparent); }
       .w[data-theme="light"] { --ok: #157A57; --warn: #9A6500; --danger: #C2362F; --accent: #3B6FE0; }
       .w[data-theme="dark"] { --ok: #3ED6A0; --warn: #F0B23E; --danger: #F0706A; --accent: #6FA0FF; }
-      .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 8px 2px 2px; }
-      .grp { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
-      .lbl { color: var(--muted); }
-      .pct { font-variant-numeric: tabular-nums; font-weight: 500; }
+      .num { font-variant-numeric: tabular-nums; }
+      .muted { color: var(--muted); }
       .pct.ok { color: var(--accent); } .pct.warn { color: var(--warn); } .pct.danger { color: var(--danger); }
-      .track { position: relative; width: 48px; height: 4px; border-radius: 2px; background: var(--track); }
-      .side .track { width: auto; display: block; margin-top: 5px; }
+      .pace.ahead, .peak { color: var(--warn); } .pace.done { color: var(--danger); } .pace.ontrack, .pace.behind { color: var(--ok); }
+      .track { position: relative; display: block; height: 3px; border-radius: 2px; background: var(--track); }
       .fill { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--accent); }
       .fill.warn { background: var(--warn); } .fill.danger { background: var(--danger); }
-      .tick { position: absolute; top: -3px; width: 1.5px; height: 10px; background: currentColor; opacity: .75; transform: translateX(-50%); border-radius: 1px; }
-      .pace.ahead { color: var(--warn); } .pace.done { color: var(--danger); } .pace.ontrack, .pace.behind { color: var(--ok); }
-      .soft { color: var(--muted); }
-      .when { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
-      .ci { flex: none; }
-      .bar .later { display: none; }
-      .bar:hover .later, .bar:focus-within .later { display: inline-flex; }
-      .bar { gap: 4px 12px; } .grp { gap: 6px; }
-      .peak { color: var(--warn); }
-      .end { margin-left: auto; }
-      button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); border-radius: 6px; padding: 2px 4px; }
-      button:hover { color: var(--ink); background: var(--line); }
+      .tick { position: absolute; top: -2px; width: 1.5px; height: 7px; border-radius: 1px; background: currentColor; opacity: .55; transform: translateX(-50%); }
+      button { all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); border-radius: 6px; }
+      button:hover { color: currentColor; background: var(--hover); }
       button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-      svg.mark { width: 20px; height: 13px; display: block; }
-      .side { padding: 8px 10px 10px; }
-      .shead { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 4px; }
-      .shead .t { flex: 1; color: var(--muted); font-size: 12px; padding: 4px 6px; }
-      .shead .t .chev { transform: rotate(90deg); transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
-      .folded .shead .t .chev { transform: none; }
-      .folded .shead { margin-bottom: 0; }
-      .folded { padding-bottom: 4px; }
-      .gear { padding: 5px; }
-      @media (prefers-reduced-motion: reduce) { .shead .t .chev { transition: none; } }
-      .row { padding: 6px 2px; }
-      .rh { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; }
-      .rh .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .rh .r { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-      .rs { margin-top: 4px; font-size: 11.5px; }
-      .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 2px 0; margin-top: 4px; border-top: 1px solid var(--line); color: var(--muted); }
+      svg.mark { width: 18px; height: 12px; display: block; }
+
+      /* The bar in the message box: one quiet line. */
+      .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 8px 2px 2px; white-space: nowrap; }
+      .grp { display: inline-flex; align-items: center; gap: 8px; }
+      .bar .track { width: 44px; }
+      .bar .later { display: none; }
+      .bar:hover .later, .bar:focus-within .later { display: inline; }
+
+      /* The section in the left panel. */
+      .side { padding: 4px 0 8px; }
+      .shead { display: flex; align-items: center; gap: 2px; height: 30px; }
+      .shead .t { flex: 1; justify-content: flex-start; gap: 6px; height: 28px; padding: 0 10px; color: var(--muted); }
+      .shead .t:hover { background: var(--hover); }
+      .chev { opacity: 0; transition: opacity 120ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1); transform: rotate(90deg); }
+      .shead .t:hover .chev, .shead .t:focus-visible .chev, .folded .chev { opacity: 1; }
+      .folded .chev { transform: none; }
+      .icon { width: 28px; height: 28px; }
+      .rows { display: grid; gap: 10px; padding: 6px 10px 2px; }
+      .rh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 5px; }
+      .rh .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .note { margin-top: 4px; font-size: 11.5px; }
+      .today { padding: 8px 10px 0; }
+      @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
     `;
     const docks = { bar: null, side: null };
 
@@ -631,22 +628,6 @@
       return t;
     }
     const openDash = () => send({ type: 'tp:open', what: 'dashboard' });
-    function clockIcon() {
-      const i = svg('svg', { viewBox: '0 0 24 24', width: '12', height: '12', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'aria-hidden': 'true', class: 'ci' });
-      i.append(svg('circle', { cx: '12', cy: '13', r: '8' }), svg('path', { d: 'M12 9v4l2.5 2' }), svg('path', { d: 'M10 2h4' }));
-      return i;
-    }
-    function dashButton(label) {
-      const b = el('button');
-      b.type = 'button';
-      b.setAttribute('aria-label', 'Open the TokenPulse dashboard');
-      b.title = 'Open the TokenPulse dashboard';
-      b.append(mark());
-      if (label) b.append(label);
-      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openDash(); });
-      return b;
-    }
-
     // The rounded box around the message input.
     function composerBox() {
       const input = adapter.composerInput?.();
@@ -663,97 +644,102 @@
       return null;
     }
 
+    function icon(paths, label) {
+      const i = svg('svg', { viewBox: '0 0 24 24', width: '15', height: '15', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+      for (const d of paths) i.append(svg('path', { d }));
+      const btn = el('button', 'icon');
+      btn.type = 'button';
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+      btn.append(i);
+      return btn;
+    }
+    const limitTip = (l, name) => `${name}: ${Math.round(l.percent)}% used${l.resetsAt ? `, resets ${new Date(l.resetsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}${PACE[l.pace] ? `. ${PACE[l.pace]}` : ''}`;
+
+    // One line: each limit's share and bar, the session's reset time, and a pace word only for the
+    // limit that matters most. The weekly reset time appears on hover.
     function barContent() {
-      const kids = [];
       const P = state.pill || {};
       const items = P.items || {};
       const limits = state.limits || [];
+      const lead = urgent(limits);
+      const wrap = el('div', 'bar');
       if (items.limits !== false) {
         for (const l of limits) {
           const g = el('span', 'grp');
-          g.title = `${l.title}: ${Math.round(l.percent)}% used${l.resetsAt ? `, resets ${clock(l.resetsAt)}` : ''}${PACE[l.pace] ? `. ${PACE[l.pace]}` : ''}`;
-          g.append(el('span', 'lbl', l.label), el('span', `pct ${l.level}`, l.remaining != null ? `${l.remaining} left` : `${Math.round(l.percent)}%`), track(l));
-          if (items.pace !== false && PACE[l.pace]) g.append(el('span', `pace ${l.pace}`, PACE[l.pace]));
-          if (l.resetsAt && items.resets !== false) {
-            const r = el('span', `soft when${l.label === 'Week' ? ' later' : ''}`);
-            r.append(clockIcon(), left(l.resetsAt));
-            r.setAttribute('aria-label', `resets in ${left(l.resetsAt)}`);
-            g.append(r);
-          }
-          kids.push(g);
+          g.title = limitTip(l, l.title);
+          g.append(el('span', 'muted', l.label), el('span', `pct num ${l.level}`, l.remaining != null ? `${l.remaining} left` : `${Math.round(l.percent)}%`), track(l));
+          if (l.resetsAt && items.resets !== false) g.append(el('span', `muted num${l.label === 'Week' ? ' later' : ''}`, left(l.resetsAt)));
+          if (items.pace !== false && l === lead && PACE[l.pace]) g.append(el('span', `pace ${l.pace}`, PACE[l.pace]));
+          wrap.append(g);
         }
-        if (state.blocked) kids.push(el('span', 'grp pace done', `${state.blocked.label}: limit reached${state.blocked.resetsAt ? ` until ${clock(state.blocked.resetsAt)}` : ''}`));
+        if (state.blocked) wrap.append(el('span', 'grp pace done', `${state.blocked.label} limit reached${state.blocked.resetsAt ? ` until ${clock(state.blocked.resetsAt)}` : ''}`));
       }
       if (items.chat !== false && chatTotal > 0) {
         const share = items.context !== false && state.context ? Math.max(1, Math.round((chatTotal / state.context) * 100)) : null;
         const g = el('span', 'grp');
-        g.append(el('span', 'lbl', 'This chat'), el('span', `pct${share >= 80 ? ' warn' : ''}`, `${short(chatTotal)}${share !== null ? `, ${share}%` : ''}`));
         if (share !== null) g.title = `About ${share}% of the roughly ${short(state.context)}-token conversation length this app works with.`;
-        kids.push(g);
+        g.append(el('span', 'muted', 'This chat'), el('span', `num${share >= 80 ? ' pace ahead' : ''}`, `${short(chatTotal)}${share !== null ? ` (${share}%)` : ''}`));
+        wrap.append(g);
       }
       if (items.today !== false && state.today?.all > 0 && !limits.length) {
         const g = el('span', 'grp');
         g.title = 'Tokens in your AI chats today, counted from the text on the page, across every AI you turned on in TokenPulse.';
-        g.append(el('span', 'lbl', 'Tokens today'), el('span', 'pct', short(state.today.all)));
-        kids.push(g);
+        g.append(el('span', 'muted', 'Tokens today'), el('span', 'num', short(state.today.all)));
+        wrap.append(g);
       }
-      if (items.peak !== false && state.peak?.active) kids.push(el('span', 'grp peak', `Peak hours until ${clock(state.peak.end)}`));
-      if (costText && Date.now() < costUntil) kids.push(el('span', 'grp soft', costText));
-      kids.unshift(dashButton());
-      const wrap = el('div', 'bar');
-      wrap.append(...kids);
+      if (items.peak !== false && state.peak?.active) wrap.append(el('span', 'grp peak', `Peak hours until ${clock(state.peak.end)}`));
+      if (costText && Date.now() < costUntil) wrap.append(el('span', 'grp muted', costText));
       return wrap;
     }
 
+    // A heading that folds the section, then one compact row per limit.
     function sideContent() {
       const list = state.all?.length ? state.all : (state.limits || []).map((l) => ({ ...l, label: l.title }));
       const collapsed = state.pill?.sideCollapsed === true;
       const wrap = el('div', `side${collapsed ? ' folded' : ''}`);
       const head = el('div', 'shead');
-      // The heading folds the whole section away; the gear opens TokenPulse settings.
       const t = el('button', 't');
       t.type = 'button';
       t.setAttribute('aria-expanded', String(!collapsed));
       t.title = collapsed ? 'Show TokenPulse usage' : 'Fold TokenPulse usage';
       const chev = svg('svg', { viewBox: '0 0 24 24', width: '12', height: '12', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'chev' });
       chev.append(svg('path', { d: 'm9 6 6 6-6 6' }));
-      t.append(chev, mark(), 'TokenPulse usage');
+      t.append(mark(), 'TokenPulse usage', chev);
       t.addEventListener('click', (e) => {
         e.preventDefault(); e.stopPropagation();
         state.pill = { ...state.pill, sideCollapsed: !collapsed };
         render();
         send({ type: 'tp:side-collapse', collapsed: !collapsed });
       });
-      const gear = el('button', 'gear');
-      gear.type = 'button';
-      gear.title = 'TokenPulse settings';
-      gear.setAttribute('aria-label', 'TokenPulse settings');
-      const gi = svg('svg', { viewBox: '0 0 24 24', width: '14', height: '14', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
-      gi.append(svg('path', { d: 'M4 7h10M18 7h2M4 17h4M12 17h8' }), svg('circle', { cx: '16', cy: '7', r: '2' }), svg('circle', { cx: '10', cy: '17', r: '2' }));
-      gear.append(gi);
+      const dash = icon(['M4 19V5', 'M4 19h16', 'M8 15l4-5 3 3 5-6'], 'Open the TokenPulse dashboard');
+      dash.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openDash(); });
+      const gear = icon(['M4 7h10M18 7h2M4 17h4M12 17h8', 'M16 5a2 2 0 1 1 0 4a2 2 0 1 1 0-4z', 'M10 15a2 2 0 1 1 0 4a2 2 0 1 1 0-4z'], 'TokenPulse settings');
       gear.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); send({ type: 'tp:open', what: 'settings' }); });
-      head.append(t, gear);
+      head.append(t, dash, gear);
       wrap.append(head);
       if (collapsed) return wrap;
+
+      const rows = el('div', 'rows');
       for (const l of list) {
         const row = el('div', 'row');
-        row.title = `${l.label}: ${Math.round(l.percent)}% used${l.resetsAt ? `, resets ${new Date(l.resetsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}`;
+        const name = shortName(l);
+        row.title = limitTip(l, name);
         const rh = el('div', 'rh');
-        rh.append(el('span', 'n', shortName(l)), el('span', `pct ${l.level}`, `${Math.round(l.percent)}%`), el('span', 'r', l.resetsAt ? left(l.resetsAt) : ''));
+        rh.append(el('span', 'n', name), el('span', `pct num ${l.level}`, `${Math.round(l.percent)}%`), el('span', 'muted num', l.resetsAt ? left(l.resetsAt) : ''));
         row.append(rh, track(l));
-        if (PACE[l.pace]) row.append(el('div', `rs pace ${l.pace}`, PACE[l.pace]));
-        wrap.append(row);
+        // Only a pace that needs attention gets words; the tick on the bar shows the rest.
+        if (l.pace === 'ahead' || l.pace === 'done') row.append(el('div', `note pace ${l.pace}`, PACE[l.pace]));
+        rows.append(row);
       }
-      if (state.blocked) wrap.append(el('div', 'row pace done', `${state.blocked.label}: limit reached${state.blocked.resetsAt ? ` until ${clock(state.blocked.resetsAt)}` : ''}`));
-      if (state.peak?.active) wrap.append(el('div', 'row peak', `Claude peak hours until ${clock(state.peak.end)}`));
-      const foot = el('div', 'foot');
-      const d = el('button', null, 'Dashboard');
-      d.type = 'button';
-      d.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openDash(); });
-      const tt = el('span', null, state.today?.all > 0 ? `${short(state.today.all)} tokens today` : '');
-      tt.title = 'Tokens in your AI chats today, counted from the text on the page, across every AI you turned on in TokenPulse.';
-      foot.append(tt, d);
-      wrap.append(foot);
+      if (state.blocked) rows.append(el('div', 'note pace done', `${state.blocked.label} limit reached${state.blocked.resetsAt ? ` until ${clock(state.blocked.resetsAt)}` : ''}`));
+      if (state.peak?.active) rows.append(el('div', 'note peak', `Claude peak hours until ${clock(state.peak.end)}`));
+      wrap.append(rows);
+      if (state.today?.all > 0) {
+        const tt = el('div', 'today muted num', `${short(state.today.all)} tokens today`);
+        tt.title = 'Tokens in your AI chats today, counted from the text on the page, across every AI you turned on in TokenPulse.';
+        wrap.append(tt);
+      }
       return wrap;
     }
 
