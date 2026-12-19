@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "TokenPulse: AI 토큰 모니터링 및 분석"
+  },
+  "extDescription": {
+    "message": "AI 채팅과 코딩 한도를 얼마나 썼는지, 사용 속도, 각 한도의 초기화 시각을 확인하세요. 비공개로 기기에만 저장됩니다."
+  }
+}

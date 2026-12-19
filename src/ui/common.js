@@ -1,5 +1,6 @@
 // Shared pieces for TokenPulse's pages: look, formatting, icons and the meter row.
 
+import { tr, N_, locale } from '../lib/i18n.js';
 import { h, s } from '../lib/dom.js';
 import { ACCENTS } from '../lib/settings.js';
 import { PACE_TEXT } from '../lib/pace.js';
@@ -18,11 +19,12 @@ export function applyLook(settings) {
 }
 
 // A header button that switches between light, dark (charcoal) and following the system.
-const THEMES = { system: ['light', 'auto', 'Matching the system. Switch to light'], light: ['dark', 'sun', 'Light. Switch to dark'], dark: ['system', 'moon', 'Dark. Switch to matching the system'] };
+const THEMES = { system: ['light', 'auto', N_('Matching the system. Switch to light')], light: ['dark', 'sun', N_('Light. Switch to dark')], dark: ['system', 'moon', N_('Dark. Switch to matching the system')] };
 export function themeButton(settings, onSaved) {
-  const [next, ic, label] = THEMES[settings.theme] || THEMES.system;
+  const [next, ic, english] = THEMES[settings.theme] || THEMES.system;
+  const label = tr(english);
   return h('button', {
-    class: 'icon-btn', title: label, 'aria-label': `Theme: ${label}`,
+    class: 'icon-btn', title: label, 'aria-label': tr('Theme: $1', label),
     onclick: async () => {
       const saved = await ask('ui:set-settings', { settings: { ...settings, theme: next } });
       if (saved) { applyLook(saved); onSaved?.(saved); }
@@ -34,7 +36,7 @@ export function themeButton(settings, onSaved) {
 
 export function tokens(n, mode = 'short') {
   if (!Number.isFinite(n)) return '–';
-  if (mode === 'full' || n < 1000) return Math.round(n).toLocaleString();
+  if (mode === 'full' || n < 1000) return Math.round(n).toLocaleString(locale());
   if (n < 10000) return `${(n / 1000).toFixed(1)}k`;
   if (n < 1e6) return `${Math.round(n / 1000)}k`;
   return `${(n / 1e6).toFixed(n < 1e7 ? 2 : 1)}M`;
@@ -53,30 +55,32 @@ export function pts(n) {
 
 export function duration(ms) {
   if (!Number.isFinite(ms)) return '';
-  if (ms <= 0) return 'now';
+  if (ms <= 0) return tr('now');
   const m = Math.round(ms / 60000);
-  if (m < 1) return 'under a minute';
-  if (m < 60) return `${m} min`;
+  if (m < 1) return tr('under a minute');
+  if (m < 60) return tr('$1 min', m);
   const hr = Math.floor(m / 60), rm = m % 60;
-  if (hr < 24) return rm ? `${hr} h ${rm} min` : `${hr} h`;
+  if (hr < 24) return rm ? tr('$1 h $2 min', hr, rm) : tr('$1 h', hr);
   const d = Math.floor(hr / 24), rh = hr % 24;
-  return rh ? `${d} d ${rh} h` : `${d} d`;
+  return rh ? tr('$1 d $2 h', d, rh) : tr('$1 d', d);
 }
 
 export function clock(t, now = Date.now()) {
   if (!t) return '';
   const d = new Date(t);
-  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const time = d.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
   if (d.toDateString() === new Date(now).toDateString()) return time;
-  if (d.toDateString() === new Date(now + 864e5).toDateString()) return `tomorrow ${time}`;
-  return `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
+  if (d.toDateString() === new Date(now + 864e5).toDateString()) return tr('tomorrow $1', time);
+  // Beyond a week a weekday is ambiguous, so give the date.
+  if (Math.abs(t - now) > 6 * 864e5) return `${d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })} ${time}`;
+  return `${d.toLocaleDateString(locale(), { weekday: 'short' })} ${time}`;
 }
 
 export function ago(t, now = Date.now()) {
   if (!t) return 'never';
   const sec = Math.round((now - t) / 1000);
   if (sec < 45) return 'just now';
-  if (sec < 3600) return `${Math.round(sec / 60)} min ago`;
+  if (sec < 3600) return tr('$1 min ago', Math.round(sec / 60));
   return clock(t, now);
 }
 
@@ -140,7 +144,7 @@ export function meterRow(m) {
   const bar = m.percent == null ? null : h('div', { class: `bar ${m.level || 'ok'}` },
     h('div', { class: 'fill', style: { width: `${Math.min(100, Math.max(0, m.percent || 0))}%` } }));
   if (bar && Number.isFinite(m.elapsed)) {
-    bar.append(h('div', { class: 'tick', style: { left: `${m.elapsed}%` }, title: `Even pace: ${Math.round(m.elapsed)}% of the window has passed` }));
+    bar.append(h('div', { class: 'tick', style: { left: `${m.elapsed}%` }, title: tr('Even pace: $1% of the window has passed', Math.round(m.elapsed)) }));
   }
   const pace = m.pace && PACE_TEXT[m.pace] && m.pace !== 'unknown'
     ? h('span', { class: `pace pace-${m.pace}`, title: PACE_TEXT[m.pace].detail }, PACE_TEXT[m.pace].label) : null;
@@ -206,7 +210,7 @@ export function beatingLogo(size, pace) {
 // rings: [{ id, name, percent, elapsed, color, pace, sub }]; the first is the outer ring.
 export function rings(list, { size = 168, stroke = 11, gap = 4, onFocus, animate = true } = {}) {
   const c = size / 2;
-  const svg = s('svg', { class: 'rings', viewBox: `0 0 ${size} ${size}`, width: size, height: size, role: 'img', 'aria-label': list.map((r) => `${r.name} ${Math.round(r.percent)} percent`).join(', ') });
+  const svg = s('svg', { class: 'rings', viewBox: `0 0 ${size} ${size}`, width: size, height: size, role: 'img', 'aria-label': list.map((r) => tr('$1 $2 percent', r.name, Math.round(r.percent))).join(', ') });
   list.forEach((r, i) => {
     const rad = c - stroke / 2 - i * (stroke + gap);
     if (rad < stroke) return;

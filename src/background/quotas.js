@@ -16,6 +16,7 @@ const clean = (v, max = 60) => (typeof v === 'string' ? v.replace(/[^\w .:+-]/g,
 
 export { grokModelName } from '../lib/grok-models.js';
 import { grokModelName } from '../lib/grok-models.js';
+import { tr, N_, locale } from '../lib/i18n.js';
 
 function parseGrokEntry(o, now) {
   if (!o || typeof o !== 'object') return null;
@@ -58,8 +59,8 @@ export async function recordGrok(model, kind, data, settings) {
     const crossed = [...settings.notify.thresholds].reverse().find((t) => used >= t);
     if (crossed) {
       const ids = settings.notify.thresholds.filter((t) => t <= crossed).map((t) => `grok|${model}|${e.effort}|${e.resetsAt ? Math.round(e.resetsAt / 600000) : 'x'}|${t}`);
-      await fire(settings, ids[ids.length - 1], `${grokModelName(model)}: ${e.remaining} of ${e.total} queries left`,
-        e.resetsAt ? `Resets ${new Date(e.resetsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.` : 'Open TokenPulse for details.');
+      await fire(settings, ids[ids.length - 1], tr('$1: $2 of $3 queries left', grokModelName(model), e.remaining, e.total),
+        e.resetsAt ? tr('Resets $1.', new Date(e.resetsAt).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })) : tr('Open TokenPulse for details.'));
       await markFired(ids);
     }
   }
@@ -99,8 +100,8 @@ function time(v, now) {
 // ChatGPT's feature names, as its conversation/init response lists them (December 2026), in the
 // words its own interface uses. Unknown names are shown as they come, with spaces.
 const FEATURES = {
-  reason: 'Thinking', image_gen: 'Images', file_upload: 'File uploads', paste_text_to_file: 'Long pastes',
-  deep_research: 'Deep research', agent: 'Agent', canvas: 'Canvas', voice: 'Voice', video_gen: 'Videos',
+  reason: N_('Thinking'), image_gen: N_('Images'), file_upload: N_('File uploads'), paste_text_to_file: N_('Long pastes'),
+  deep_research: N_('Deep research'), agent: N_('Agent'), canvas: N_('Canvas'), voice: N_('Voice'), video_gen: N_('Videos'),
 };
 export const featureName = (name) => FEATURES[name] || name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
@@ -126,7 +127,7 @@ export async function recordChatGPT(data, settings) {
   await db.set({ 'chatgpt:limits': { items, at: Date.now() } });
   for (const it of items.filter((i) => i.state === 'blocked')) {
     await fire(settings, `chatgpt|${it.label}|${it.resetsAt ? Math.round(it.resetsAt / 600000) : 'x'}`,
-      `ChatGPT limit reached: ${it.label}`,
-      it.resetsAt ? `Available again ${new Date(it.resetsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : 'ChatGPT did not say when it resets.');
+      tr('ChatGPT limit reached: $1', it.label),
+      it.resetsAt ? tr('Available again $1.', new Date(it.resetsAt).toLocaleString(locale(), { weekday: 'short', hour: 'numeric', minute: '2-digit' })) : tr('ChatGPT did not say when it resets.'));
   }
 }

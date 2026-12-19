@@ -10,7 +10,7 @@ const SRC = path.resolve(__dirname, '..');
 const EXT = path.join(os.tmpdir(), 'tp-reload');
 execSync(`rm -rf ${EXT} && cp -r ${SRC} ${EXT}`);
 const man = JSON.parse(fs.readFileSync(`${EXT}/manifest.json`));
-man.host_permissions = man.optional_host_permissions;
+man.host_permissions = [...(man.host_permissions || []), ...(man.optional_host_permissions || [])];
 fs.writeFileSync(`${EXT}/manifest.json`, JSON.stringify(man));
 
 const ORG = '11111111-2222-3333-4444-555555555555';

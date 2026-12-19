@@ -7,6 +7,8 @@ import {
   parseUsage, findLimit, delta, windowRolled, elapsedPct, burnRate, projectFull, HOUR,
 } from '../lib/usage.js';
 import { paceStatus } from '../lib/pace.js';
+import { tr, locale } from '../lib/i18n.js';
+import { limitName } from '../lib/usage.js';
 
 const K = {
   orgs: 'claude:orgs',
@@ -257,7 +259,7 @@ export async function markSeen(orgId, conversationId, title) {
 function fmt(t) {
   const d = new Date(t);
   const same = d.toDateString() === new Date().toDateString();
-  return d.toLocaleString(undefined, same ? { hour: 'numeric', minute: '2-digit' } : { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  return d.toLocaleString(locale(), same ? { hour: 'numeric', minute: '2-digit' } : { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
 async function notifyLimits(orgId, prev, cur) {
@@ -267,14 +269,14 @@ async function notifyLimits(orgId, prev, cur) {
     const crossed = [...s.notify.thresholds].reverse().find((t) => l.percent >= t);
     if (crossed) {
       const ids = s.notify.thresholds.filter((t) => t <= crossed).map((t) => `claude|th|${orgId}|${l.key}|${l.resetsAt}|${t}`);
-      await fire(s, ids[ids.length - 1], `Claude ${l.label.toLowerCase()}: ${Math.round(l.percent)}% used`,
-        l.resetsAt ? `Resets ${fmt(l.resetsAt)}.` : 'Open TokenPulse for details.');
+      await fire(s, ids[ids.length - 1], tr('$1: $2% used', limitName(l), Math.round(l.percent)),
+        l.resetsAt ? tr('Resets $1.', fmt(l.resetsAt)) : tr('Open TokenPulse for details.'));
       await markFired(ids);
     }
     if (s.notify.reset && prev?.limits) {
       const p = findLimit(prev, l.key);
       if (p && p.percent >= 80 && (windowRolled(p, l) || p.percent - l.percent >= 50)) {
-        await fire(s, `claude|rs|${orgId}|${l.key}|${l.resetsAt}`, `Claude ${l.label.toLowerCase()} has reset`, `You're at ${Math.round(l.percent)}% now.`);
+        await fire(s, `claude|rs|${orgId}|${l.key}|${l.resetsAt}`, tr('$1 has reset', limitName(l)), tr('You\'re at $1% now.', Math.round(l.percent)));
       }
     }
     if (s.notify.pace && l.key === 'session' && l.percent >= 40 && paceStatus(l.percent, elapsedPct(l)) === 'ahead') {
@@ -282,15 +284,15 @@ async function notifyLimits(orgId, prev, cur) {
       pts.push({ t: Date.now(), v: l.percent });
       const proj = projectFull(l, burnRate(pts), Date.now());
       if (proj?.beforeReset) {
-        await fire(s, `claude|pace|${orgId}|${l.resetsAt}`, 'Claude session is ahead of pace',
-          `At this rate you hit the limit around ${fmt(proj.at)}, before it resets ${fmt(l.resetsAt)}.`);
+        await fire(s, `claude|pace|${orgId}|${l.resetsAt}`, tr('Claude session is ahead of pace'),
+          tr('At this rate you hit the limit around $1, before it resets $2.', fmt(proj.at), fmt(l.resetsAt)));
       }
     }
   }
   if (s.notify.pace && cur.pace?.state === 'heads_up' && cur.pace.runsOutAt) {
     const weekly = findLimit(cur, 'weekly');
-    await fire(s, `claude|wpace|${orgId}|${weekly?.resetsAt}`, 'Claude weekly limit is ahead of pace',
-      `claude.ai expects it to run out ${fmt(cur.pace.runsOutAt)}${weekly?.resetsAt ? `, before it resets ${fmt(weekly.resetsAt)}` : ''}.`);
+    await fire(s, `claude|wpace|${orgId}|${weekly?.resetsAt}`, tr('Claude weekly limit is ahead of pace'),
+      tr('claude.ai expects it to run out $1$2.', fmt(cur.pace.runsOutAt), weekly?.resetsAt ? tr(', before it resets $1', fmt(weekly.resetsAt)) : ''));
   }
 }
 

@@ -3,18 +3,20 @@
 import * as db from './db.js';
 import * as claude from './claude.js';
 import { recordGrok, noteGrokModel, refreshGrok, recordChatGPT } from './quotas.js';
+import { refreshCursor } from './cursor.js';
 import * as agents from './agents.js';
 import * as status from './status.js';
 import { countMessage, setContext, prune, totalsFor, sum, localDay } from './tokens.js';
 import { fire } from './notify.js';
 import { vet } from './validate.js';
 import { claudeContext } from './context.js';
+import { loadLanguage, tableFor, resolveLanguage, dirOf, tr, N_, locale } from '../lib/i18n.js';
 import * as transfer from './transfer.js';
 import { countTokens } from '../../vendor/o200k.js';
 import { priceFor } from '../lib/prices.js';
 import { normalize } from '../lib/settings.js';
 import { PROVIDERS, PROVIDER_IDS, byId, chatUrl } from '../lib/providers.js';
-import { primaryLimit, findLimit, elapsedPct, level, burnRate, projectFull, HOUR, WEEK } from '../lib/usage.js';
+import { primaryLimit, findLimit, elapsedPct, level, burnRate, projectFull, HOUR, WEEK, limitName } from '../lib/usage.js';
 import { paceStatus, budgetPace, dayElapsed } from '../lib/pace.js';
 import { peakNow } from '../lib/peak.js';
 
@@ -24,22 +26,38 @@ const NEEDS_HOOK = new Set(['claude', 'grok', 'chatgpt']);
 // ---------- settings ----------
 
 let settingsCache = null;
+// Every caller gets settings through here, so notifications and labels built in the service
+// worker are in the chosen language by the time they are used.
+let langFor = null;
 async function getSettings() {
   if (!settingsCache) settingsCache = normalize(await db.get('settings'));
+  if (langFor !== settingsCache.language) { langFor = settingsCache.language; await loadLanguage(settingsCache.language); }
   return settingsCache;
 }
 async function saveSettings(next) {
   settingsCache = normalize(next);
   await db.set({ settings: settingsCache });
+  if (langFor !== settingsCache.language) { langFor = settingsCache.language; await loadLanguage(settingsCache.language); }
   return settingsCache;
 }
 
 // ---------- which sites are on ----------
 
 // A site is on when the person granted TokenPulse access to it. Nothing else counts.
+// Every AI is on from install (its sites are in the manifest); the ones the person turns off are
+// kept in 'sites:off'. A site the person blocks in Chrome's own menu counts as off too.
 async function enabledProviders() {
-  const { origins = [] } = await chrome.permissions.getAll();
-  return PROVIDERS.filter((p) => p.matches.every((m) => origins.includes(m))).map((p) => p.id);
+  const [{ origins = [] }, off] = await Promise.all([chrome.permissions.getAll(), db.get('sites:off')]);
+  const skip = new Set(Array.isArray(off) ? off : []);
+  return PROVIDERS.filter((p) => !skip.has(p.id) && p.matches.every((m) => origins.includes(m))).map((p) => p.id);
+}
+
+function setOff(id, isOff) {
+  return db.update('sites:off', (list) => {
+    const off = new Set(Array.isArray(list) ? list : []);
+    if (isOff) off.add(id); else off.delete(id);
+    return [...off];
+  }, []);
 }
 
 // Registration changes run one at a time. Enabling a site from the settings page also fires
@@ -129,7 +147,7 @@ chrome.permissions.onAdded.addListener(() => { safely(async () => { await syncRe
 async function fullState() {
   const [settings, enabled, c, v, ag] = await Promise.all([
     getSettings(), enabledProviders(), claude.snapshot(),
-    db.getMany(['grok:limits', 'chatgpt:limits', 'tok:hours', 'tok:chats', 'reading', 'status']),
+    db.getMany(['grok:limits', 'chatgpt:limits', 'cursor:usage', 'origin:kimi', 'tok:hours', 'tok:chats', 'reading', 'status']),
     agents.snapshot(),
   ]);
   return {
@@ -139,6 +157,8 @@ async function fullState() {
     claude: c,
     grok: v['grok:limits'] || { models: {} },
     chatgpt: v['chatgpt:limits'] || null,
+    cursor: v['cursor:usage'] || null,
+    kimiOrigin: v['origin:kimi'] || null,
     hours: v['tok:hours'] || {},
     chats: v['tok:chats'] || {},
     reading: v.reading || {},
@@ -152,7 +172,7 @@ function round(n) { return Math.round(n * 10) / 10; }
 // What the pill on one site shows. Computed here so the content script needs no logic or storage.
 async function pillState(provider) {
   const s = await getSettings();
-  const state = { provider, privacy: s.privacy, longChatAt: s.notify.longChat.on ? s.notify.longChat.at : null, pill: { ...s.pill }, theme: s.theme, numbers: s.numbers, limits: [], peak: null, today: null, budget: null, context: byId(provider)?.context || null };
+  const state = { provider, lang: resolveLanguage(s.language), privacy: s.privacy, longChatAt: s.notify.longChat.on ? s.notify.longChat.at : null, pill: { ...s.pill }, theme: s.theme, numbers: s.numbers, limits: [], peak: null, today: null, budget: null, context: byId(provider)?.context || null };
   const now = Date.now();
 
   if (provider === 'claude') {
@@ -163,7 +183,7 @@ async function pillState(provider) {
       if (!l) continue;
       const e = elapsedPct(l, now);
       const serverPace = key === 'weekly' && l.key === 'weekly' && u.pace?.state ? { heads_up: 'ahead', limit_hit: 'done', on_track: 'ontrack' }[u.pace.state] : null;
-      state.limits.push({ label: key === 'session' ? 'Session' : 'Week', title: l.label, percent: round(l.percent), elapsed: e, resetsAt: l.resetsAt, pace: serverPace || paceStatus(l.percent, e), level: level(l, u, now) });
+      state.limits.push({ label: key === 'session' ? N_('Session') : N_('Week'), title: l.label, percent: round(l.percent), elapsed: e, resetsAt: l.resetsAt, pace: serverPace || paceStatus(l.percent, e), level: level(l, u, now) });
     }
     // The current session in detail, for the bar at the top of each chat.
     const ses = findLimit(u, 'session');
@@ -214,7 +234,21 @@ async function pillState(provider) {
     if (e) {
       const used = (1 - e.remaining / e.total) * 100;
       const el = e.windowMs && e.resetsAt ? Math.max(0, (1 - (e.resetsAt - now) / e.windowMs) * 100) : null;
-      state.limits.push({ label: 'Queries', title: `${m.model}: ${e.remaining} of ${e.total} left`, percent: round(used), elapsed: el, resetsAt: e.resetsAt, pace: paceStatus(used, el), level: used >= 90 ? 'danger' : used >= 75 ? 'warn' : 'ok', remaining: e.remaining, total: e.total });
+      state.limits.push({ label: N_('Queries'), title: tr('$1: $2 of $3 left', m.model, e.remaining, e.total), percent: round(used), elapsed: el, resetsAt: e.resetsAt, pace: paceStatus(used, el), level: used >= 90 ? 'danger' : used >= 75 ? 'warn' : 'ok', remaining: e.remaining, total: e.total });
+    }
+  } else if (provider === 'cursor') {
+    // Cursor's plan usage, read from its dashboard (see cursor.js).
+    const c = await db.get('cursor:usage');
+    if (c && !c.error) {
+      const span = c.start && c.end > c.start ? c.end - c.start : null;
+      const el = span && now < c.end ? Math.max(0, Math.min(100, ((now - c.start) / span) * 100)) : null;
+      const lv = (p) => (p >= 90 ? 'danger' : p >= 75 ? 'warn' : 'ok');
+      if (c.total !== null && !c.noIncluded && !c.unlimited) state.limits.push({ label: N_('Included'), title: tr('Cursor included usage'), percent: round(c.total), elapsed: el, resetsAt: c.end, pace: paceStatus(c.total, el), level: lv(c.total) });
+      if (c.pool) {
+        const win = c.pool.start && c.pool.resetsAt > c.pool.start ? c.pool.resetsAt - c.pool.start : null;
+        const pe = win && c.pool.resetsAt > now ? Math.max(0, Math.min(100, (1 - (c.pool.resetsAt - now) / win) * 100)) : null;
+        state.limits.push({ label: N_('Weekly pool'), title: c.pool.label || tr('Cursor weekly pool'), percent: round(c.pool.percent), elapsed: pe, resetsAt: c.pool.resetsAt, pace: paceStatus(c.pool.percent, pe), level: lv(c.pool.percent) });
+      }
     }
   } else if (provider === 'chatgpt') {
     const cg = await db.get('chatgpt:limits');
@@ -227,7 +261,7 @@ async function pillState(provider) {
     const left = (cg?.items || []).filter((i) => i.state === 'progress' && Number.isFinite(i.remaining) && (!i.resetsAt || i.resetsAt > now))
       .sort((a, b) => rank(a.key) - rank(b.key));
     state.limits = left.map((i) => ({
-      label: i.label, title: `${i.label}: ${i.remaining} left`, count: true, remaining: i.remaining, percent: null,
+      label: i.label, title: tr('$1: $2 left', tr(i.label), i.remaining), count: true, remaining: i.remaining, percent: null,
       resetsAt: i.resetsAt, level: i.remaining === 0 ? 'danger' : i.remaining === 1 ? 'warn' : 'ok', pace: null, asOf: cg.at,
     }));
     // Codex shares the ChatGPT account, so its limits belong next to ChatGPT.
@@ -236,7 +270,7 @@ async function pillState(provider) {
     for (const key of ['primary', 'secondary']) {
       const w = cx?.main?.[key];
       if (!w || !Number.isFinite(w.usedPercent)) continue;
-      const name = `Codex ${codexWindow(w)}`;
+      const name = codexName(w);
       const expired = w.resetsAt && w.resetsAt <= now;
       const used = expired ? 0 : w.usedPercent;
       const win = (w.windowMinutes || 0) * 60000;
@@ -287,13 +321,14 @@ function weeklyLimit(u) {
 let rotateAt = 0;
 
 // "5-hour", "weekly" or "monthly", from the window length Codex itself reports, never assumed.
-function codexWindow(w) {
+// "Codex weekly", or "Codex weekly limit" when it stands alone in an alert.
+function codexName(w, limit = false) {
   const m = w?.windowMinutes || 0;
-  if (m >= 7 * 1440 - 60 && m <= 7 * 1440 + 60) return 'weekly';
-  if (m >= 28 * 1440 && m <= 31 * 1440) return 'monthly';
-  if (m > 0 && m <= 48 * 60) return `${Math.round(m / 60)}-hour`;
-  if (m > 48 * 60) return `${Math.round(m / 1440)}-day`;
-  return 'limit';
+  if (m >= 7 * 1440 - 60 && m <= 7 * 1440 + 60) return limit ? tr('Codex weekly limit') : tr('Codex weekly');
+  if (m >= 28 * 1440 && m <= 31 * 1440) return limit ? tr('Codex monthly limit') : tr('Codex monthly');
+  if (m > 0 && m <= 48 * 60) return limit ? tr('Codex $1-hour limit', Math.round(m / 60)) : tr('Codex $1-hour', Math.round(m / 60));
+  if (m > 48 * 60) return limit ? tr('Codex $1-day limit', Math.round(m / 1440)) : tr('Codex $1-day', Math.round(m / 1440));
+  return tr('Codex limit');
 }
 
 function shortNum(n) {
@@ -322,19 +357,19 @@ async function updateBadge() {
   const today = sum(totalsFor(hours, localDay()));
 
   if (src.startsWith('claude')) {
-    if (!u?.limits?.length) return set(u?.error === 'signed-out' ? '!' : '', BADGE.none, u?.error === 'signed-out' ? 'Sign in to claude.ai' : 'No Claude limits yet');
+    if (!u?.limits?.length) return set(u?.error === 'signed-out' ? '!' : '', BADGE.none, u?.error === 'signed-out' ? tr('Sign in to claude.ai') : tr('No Claude limits yet'));
     let l;
     if (src === 'claude-session') l = findLimit(u, 'session');
     else if (src === 'claude-weekly') l = weeklyLimit(u);
     else if (src === 'claude-tightest') l = u.limits.reduce((a, b) => (b.percent > a.percent ? b : a));
     else l = primaryLimit(u);
     if (!l) return set('', null, '');
-    const lines = u.limits.map((x) => `Claude ${x.label.toLowerCase()}: ${Math.round(x.percent)}%`);
-    return set(`${Math.round(l.percent)}`, BADGE[level(l, u)], [...lines, `Tokens today: ${today.toLocaleString()}`].join('\n'));
+    const lines = u.limits.map((x) => `${limitName(x)}: ${Math.round(x.percent)}%`);
+    return set(`${Math.round(l.percent)}`, BADGE[level(l, u)], [...lines, tr('Tokens today: $1', today.toLocaleString(locale()))].join('\n'));
   }
   if (src === 'rotate') {
     const list = await rotateItems(u);
-    if (!list.length) return set(today ? shortNum(today) : '', BADGE.tokens, `Tokens today, all AIs: ${today.toLocaleString()}`);
+    if (!list.length) return set(today ? shortNum(today) : '', BADGE.tokens, tr('Tokens today, all AIs: $1', today.toLocaleString(locale())));
     const it = list[rotateAt % list.length];
     return set(`${it.tag}${Math.round(it.percent)}`, BADGE[it.level], list.map((x) => `${x.name}: ${Math.round(x.percent)}%`).join('\n'));
   }
@@ -362,13 +397,13 @@ async function updateBadge() {
     const hk = localDay();
     let t = 0;
     for (const a of Object.values(sm?.agents || {})) for (const [k, r] of Object.entries(a.hours || {})) if (k.startsWith(hk)) t += r[0] + r[1];
-    return set(t ? shortNum(t) : '', BADGE.tokens, `Coding agent tokens today: ${t.toLocaleString()} (input and output, cache not counted)`);
+    return set(t ? shortNum(t) : '', BADGE.tokens, tr('Coding agent tokens today: $1 (input and output, cache not counted)', t.toLocaleString(locale())));
   }
   if (src === 'budget' && s.budgets.daily) {
     const used = (today / s.budgets.daily) * 100;
-    return set(`${Math.round(used)}`, used >= 90 ? BADGE.danger : used >= 75 ? BADGE.warn : BADGE.ok, `Daily budget: ${today.toLocaleString()} of ${s.budgets.daily.toLocaleString()} tokens`);
+    return set(`${Math.round(used)}`, used >= 90 ? BADGE.danger : used >= 75 ? BADGE.warn : BADGE.ok, tr('Daily budget: $1 of $2 tokens', today.toLocaleString(locale()), s.budgets.daily.toLocaleString(locale())));
   }
-  return set(today ? shortNum(today) : '', BADGE.tokens, `Tokens today, all AIs: ${today.toLocaleString()}`);
+  return set(today ? shortNum(today) : '', BADGE.tokens, tr('Tokens today, all AIs: $1', today.toLocaleString(locale())));
 }
 
 // Every limit TokenPulse knows right now, for the badge that takes turns. Tags fit the 4-character badge.
@@ -376,20 +411,20 @@ async function rotateItems(u) {
   const out = [];
   const lv = (p) => (p >= 90 ? 'danger' : p >= 75 ? 'warn' : 'ok');
   const ses = findLimit(u, 'session');
-  if (ses) out.push({ tag: 'S', name: 'Claude session', percent: ses.percent, level: level(ses, u) });
+  if (ses) out.push({ tag: 'S', name: tr('Claude session'), percent: ses.percent, level: level(ses, u) });
   const wk = weeklyLimit(u);
-  if (wk) out.push({ tag: 'W', name: `Claude ${wk.label.toLowerCase()}`, percent: wk.percent, level: level(wk, u) });
+  if (wk) out.push({ tag: 'W', name: limitName(wk), percent: wk.percent, level: level(wk, u) });
   const cx = await db.get('agents:codex');
   const live = (w) => (w?.resetsAt && w.resetsAt <= Date.now() ? 0 : w?.usedPercent);
-  if (cx?.main?.primary) out.push({ tag: 'C', name: `Codex ${codexWindow(cx.main.primary)}`, percent: live(cx.main.primary), level: lv(live(cx.main.primary)) });
-  if (cx?.main?.secondary) out.push({ tag: 'CW', name: `Codex ${codexWindow(cx.main.secondary)}`, percent: live(cx.main.secondary), level: lv(live(cx.main.secondary)) });
+  if (cx?.main?.primary) out.push({ tag: 'C', name: codexName(cx.main.primary), percent: live(cx.main.primary), level: lv(live(cx.main.primary)) });
+  if (cx?.main?.secondary) out.push({ tag: 'CW', name: codexName(cx.main.secondary), percent: live(cx.main.secondary), level: lv(live(cx.main.secondary)) });
   const g = await db.get('grok:limits', { models: {} });
   let worst = null;
   for (const m of Object.values(g.models)) for (const e of m.entries || []) if (e.total && (!e.resetsAt || e.resetsAt > Date.now())) {
     const used = (1 - e.remaining / e.total) * 100;
     if (!worst || used > worst) worst = used;
   }
-  if (worst !== null) out.push({ tag: 'G', name: 'Grok queries', percent: worst, level: lv(worst) });
+  if (worst !== null) out.push({ tag: 'G', name: tr('Grok queries'), percent: worst, level: lv(worst) });
   return out.filter((x) => Number.isFinite(x.percent));
 }
 
@@ -403,16 +438,16 @@ async function checkLeftover() {
   const items = [];
   if ((await enabledProviders()).includes('claude')) {
     const w = findLimit((await claude.snapshot()).usage, 'weekly');
-    if (w?.resetsAt) items.push({ id: 'claude-weekly', name: 'Claude weekly limit', percent: w.percent, resetsAt: w.resetsAt });
+    if (w?.resetsAt) items.push({ id: 'claude-weekly', name: tr('Claude weekly limit'), percent: w.percent, resetsAt: w.resetsAt });
   }
   const cx = await db.get('agents:codex');
   const cw = cx?.main?.secondary;
-  if (cw?.resetsAt && (cw.windowMinutes || 0) >= 24 * 60) items.push({ id: 'codex-weekly', name: `Codex ${codexWindow(cw)} limit`, percent: cw.usedPercent, resetsAt: cw.resetsAt });
+  if (cw?.resetsAt && (cw.windowMinutes || 0) >= 24 * 60) items.push({ id: 'codex-weekly', name: codexName(cw, true), percent: cw.usedPercent, resetsAt: cw.resetsAt });
   for (const it of items) {
     const left = it.resetsAt - now;
     if (left <= 0 || left > L.hours * HOUR || it.percent >= L.below) continue;
-    await fire(s, `leftover|${it.id}|${it.resetsAt}`, `${it.name}: ${Math.round(100 - it.percent)}% still unused`,
-      `It resets ${clock(it.resetsAt)}, in ${Math.max(1, Math.round(left / HOUR))} h. Unused allowance does not carry over, so this is a good time for heavier work.`);
+    await fire(s, `leftover|${it.id}|${it.resetsAt}`, tr('$1: $2% still unused', it.name, Math.round(100 - it.percent)),
+      tr('It resets $1, in $2 h. Unused allowance does not carry over, so this is a good time for heavier work.', clock(it.resetsAt), Math.max(1, Math.round(left / HOUR))));
   }
 }
 
@@ -450,7 +485,7 @@ async function schedulePeakAlarms() {
   if (boundary) chrome.alarms.create('peak-flip', { when: boundary + 1000 });
 }
 
-const clock = (t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const clock = (t) => new Date(t).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
 
 async function onPeakAlarm(name) {
   const s = await getSettings();
@@ -460,11 +495,11 @@ async function onPeakAlarm(name) {
   if (u && !findLimit(u, 'session')) return;
   const p = peakNow(s.peak);
   if (name === 'peak-soon' && !p.active && p.next) {
-    await fire(s, `peak-soon|${p.next.start}`, `Claude peak hours start at ${clock(p.next.start)}`,
-      `Until ${clock(p.next.end)}, the 5-hour session limit runs out faster in Claude chat. Weekly limits and Claude Code on Pro and Max are not affected.`);
+    await fire(s, `peak-soon|${p.next.start}`, tr('Claude peak hours start at $1', clock(p.next.start)),
+      tr('Until $1, the 5-hour session limit runs out faster in Claude chat. Weekly limits and Claude Code on Pro and Max are not affected.', clock(p.next.end)));
   }
   if (name === 'peak-end' && !p.active) {
-    await fire(s, `peak-end|${new Date().toDateString()}`, 'Claude peak hours are over', 'Sessions go further again until the next peak.');
+    await fire(s, `peak-end|${new Date().toDateString()}`, tr('Claude peak hours are over'), tr('Sessions go further again until the next peak.'));
   }
   await schedulePeakAlarms();
   changed();
@@ -492,13 +527,13 @@ async function sendRecap() {
   let agentTokens = 0;
   for (const a of Object.values(sm?.agents || {})) for (const [k, r] of Object.entries(a.hours || {})) if (k.startsWith(localDay())) agentTokens += r[0] + r[1];
   const top = Object.entries(by).sort((a, b) => (b[1].in + b[1].out) - (a[1].in + a[1].out))[0];
-  const parts = [`${shortNum(chat)} tokens in AI chats`];
-  if (agentTokens) parts.push(`${shortNum(agentTokens)} in coding agents`);
-  if (top) parts.push(`most in ${byId(top[0])?.name || top[0]}`);
+  const parts = [tr('$1 tokens in AI chats', shortNum(chat))];
+  if (agentTokens) parts.push(tr('$1 in coding agents', shortNum(agentTokens)));
+  if (top) parts.push(tr('most in $1', byId(top[0])?.name || top[0]));
   const c = (await enabledProviders()).includes('claude') ? (await claude.snapshot()).usage : null;
   const wk = findLimit(c, 'weekly');
-  if (wk) parts.push(`Claude weekly limit at ${Math.round(wk.percent)}%`);
-  await fire(s, `recap|${localDay()}`, 'Your AI day', `${parts.join(', ')}.`);
+  if (wk) parts.push(tr('Claude weekly limit at $1%', Math.round(wk.percent)));
+  await fire(s, `recap|${localDay()}`, tr('Your AI day'), `${parts.join(', ')}.`);
 }
 
 // ---------- alarms ----------
@@ -520,6 +555,7 @@ async function onAlarm(alarm) {
   if (n === 'poll') {
     if (on.includes('claude')) await safely(async () => { const org = await claude.currentOrg(); if (org) await claude.refresh(org, 'poll'); });
     if (on.includes('grok')) await safely(async () => refreshGrok(await getSettings()));
+    if (on.includes('cursor')) await safely(async () => refreshCursor(await getSettings()));
     await safely(async () => agents.refresh(await getSettings()));
     await safely(async () => status.refresh(await getSettings()));
     await safely(checkLeftover);
@@ -549,9 +585,16 @@ chrome.notifications.onClicked.addListener((id) => {
 
 // ---------- messages ----------
 
+let kimiAt = null;
 async function handlePage(msg, v, sender) {
   const s = await getSettings();
   const p = v.provider;
+  if (p === 'kimi') {
+    // kimi.ai and kimi.com sign in separately; remember which one is in use for links to it.
+    let o = null;
+    try { o = new URL(sender.tab.url).origin; } catch { /* no address */ }
+    if (o && o !== kimiAt) { kimiAt = o; await db.set({ 'origin:kimi': o }); }
+  }
   switch (msg.type) {
     case 'hr:hello':
     case 'hr:tick': {
@@ -586,8 +629,8 @@ async function handlePage(msg, v, sender) {
         const step = msg.tokens >= L.at * 2 ? 2 : 1;
         const name = byId(p)?.name || 'AI';
         await fire(s, `longchat|${p}|${msg.chatId}|${step}`,
-          `${step === 2 ? 'Very long' : 'Long'} ${name} chat: about ${Math.round(msg.tokens / 1000).toLocaleString()}k tokens`,
-          `${msg.title ? `"${String(msg.title).slice(0, 60)}". ` : ''}Each reply makes ${name} read the whole conversation again, so long chats use your limits faster. A new chat that starts with a short summary goes further.`);
+          step === 2 ? tr('Very long $1 chat: about $2k tokens', name, Math.round(msg.tokens / 1000).toLocaleString(locale())) : tr('Long $1 chat: about $2k tokens', name, Math.round(msg.tokens / 1000).toLocaleString(locale())),
+          tr('$1Each reply makes $2 read the whole conversation again, so long chats use your limits faster. A new chat that starts with a short summary goes further.', msg.title ? `"${String(msg.title).slice(0, 60)}". ` : '', name));
       }
       return { ok: true };
     }
@@ -606,13 +649,13 @@ async function handlePage(msg, v, sender) {
       if (L.on && ctx.total >= L.at) {
         const step = ctx.total >= L.at * 2 ? 2 : 1;
         await fire(s, `longchat|claude|${msg.conversationId}|${step}`,
-          `${step === 2 ? 'Very long' : 'Long'} Claude chat: about ${Math.round(ctx.total / 1000).toLocaleString()}k tokens`,
-          'Claude reads all of it again on every reply, including files, tool results and project knowledge, so long chats use your limits faster. A new chat that starts with a short summary goes further.');
+          step === 2 ? tr('Very long Claude chat: about $1k tokens', Math.round(ctx.total / 1000).toLocaleString(locale())) : tr('Long Claude chat: about $1k tokens', Math.round(ctx.total / 1000).toLocaleString(locale())),
+          tr('Claude reads all of it again on every reply, including files, tool results and project knowledge, so long chats use your limits faster. A new chat that starts with a short summary goes further.'));
       }
       if (L.on && ctx.window && ctx.total >= ctx.window * 0.75) {
         await fire(s, `ctxwin|claude|${msg.conversationId}`,
-          `This Claude chat is ${Math.round(ctx.percent)}% of the ${ctx.model || 'model'} context window`,
-          'Near the limit, claude.ai summarizes earlier messages on paid plans with code execution on, and details from early in the chat can be lost. Starting a new chat keeps them.');
+          tr('This Claude chat is $1% of the $2 context window', Math.round(ctx.percent), ctx.model || 'model'),
+          tr('Near the limit, claude.ai summarizes earlier messages on paid plans with code execution on, and details from early in the chat can be lost. Starting a new chat keeps them.'));
       }
       return { ok: true, context: { ...ctx, api, currency: s.cost.currency, showCost: s.cost.show } };
     }
@@ -656,8 +699,17 @@ async function handlePage(msg, v, sender) {
       return { ok: true };
     }
     case 'tp:transfer': {
+      if (msg.to === 'cursor') return { ok: await transfer.openCursor(msg.text) };
       if (!(await enabledProviders()).includes(msg.to)) return { ok: false, off: true };
       return { ok: await transfer.openWith(msg.to, msg.text, { provider: p, tabId: v.tabId, url: sender.tab.url, task: msg.task || null }) };
+    }
+    case 'tp:hello':
+      // A cursor.com tab just opened: read the plan usage now rather than at the next check.
+      if (p === 'cursor') setTimeout(() => safely(async () => { if (await refreshCursor(await getSettings())) changed(); }), 1500);
+      return { ok: true };
+    case 'tp:strings': {
+      const code = resolveLanguage(s.language);
+      return { ok: true, lang: code, dir: dirOf(code), table: await tableFor(code) };
     }
     case 'tp:pending':
       return { ok: true, ...transfer.take(v.tabId) };
@@ -686,6 +738,7 @@ async function handleExtension(msg) {
         await claude.loadOrgs(true);
       });
       if (on.includes('grok')) await safely(async () => refreshGrok(await getSettings()));
+      if (on.includes('cursor')) await safely(async () => refreshCursor(await getSettings()));
       await safely(async () => agents.refresh(await getSettings()));
       await safely(async () => status.refresh(await getSettings(), true));
       changed();
@@ -717,7 +770,8 @@ async function handleExtension(msg) {
     }
     case 'ui:enable': {
       if (!byId(msg.provider)) return { ok: false };
-      // The permission itself is granted by the person in the settings page; only act if it was.
+      await setOff(msg.provider, false);
+      // The site's access comes with the install, or from the person in Chrome; only act if it is there.
       if (!(await enabledProviders()).includes(msg.provider)) return { ok: false, reason: 'no permission' };
       await registerProvider(msg.provider);
       if (msg.provider === 'claude') { await claude.resolveOrg(null).then((o) => o && claude.refresh(o, 'manual')); await schedulePeakAlarms(); }
@@ -727,25 +781,26 @@ async function handleExtension(msg) {
     case 'ui:disable': {
       const p = byId(msg.provider);
       if (!p) return { ok: false };
+      await setOff(p.id, true);
       await unregisterProvider(p.id);
-      await chrome.permissions.remove({ origins: p.matches }).catch(() => {});
       changed();
       return { ok: true };
     }
     case 'ui:clear': {
-      await db.clearAll(['settings', 'secret:hmac']);
+      await db.clearAll(['settings', 'secret:hmac', 'sites:off']);
       await db.seenClear();
       changed();
       return { ok: true };
     }
     case 'ui:transfer': {
-      if (!PROVIDER_IDS.includes(msg.provider) || !PROVIDER_IDS.includes(msg.to) || !/^[A-Za-z0-9_-]{1,128}$/.test(msg.chatId || '')) return { ok: false, reason: 'That chat cannot be moved.' };
+      if (!PROVIDER_IDS.includes(msg.provider) || !PROVIDER_IDS.includes(msg.to) || byId(msg.provider).chat === false || !/^[A-Za-z0-9_-]{1,128}$/.test(msg.chatId || '')) return { ok: false, reason: tr('That chat cannot be moved.') };
       const on = await enabledProviders();
-      if (!on.includes(msg.provider)) return { ok: false, reason: `Turn ${byId(msg.provider).name} on in settings first, so TokenPulse can read the chat.` };
-      const r = await transfer.readChat(msg.provider, msg.chatId);
-      if (!r) return { ok: false, reason: 'Could not read that chat. Check you are still signed in, open it once, and try again.' };
+      if (!on.includes(msg.provider)) return { ok: false, reason: tr('Turn $1 on in settings first, so TokenPulse can read the chat.', byId(msg.provider).name) };
+      const r = await transfer.readChat(msg.provider, msg.chatId, msg.to === 'cursor' ? 'cursor' : null);
+      if (!r) return { ok: false, reason: tr('Could not read that chat. Check you are still signed in, open it once, and try again.') };
+      if (msg.to === 'cursor') return { ok: await transfer.openCursor(r.text), n: r.n, left: r.left, cursor: true };
       if (!on.includes(msg.to)) return { ok: false, off: true, text: r.text, title: r.title, n: r.n, left: r.left };
-      await transfer.openWith(msg.to, r.text, { provider: msg.provider, tabId: null, url: chatUrl(msg.provider, msg.chatId), task: null });
+      await transfer.openWith(msg.to, r.text, { provider: msg.provider, tabId: null, url: chatUrl(msg.provider, msg.chatId, await db.get('origin:kimi', null)), task: null });
       return { ok: true, n: r.n, left: r.left };
     }
     case 'ui:export': {

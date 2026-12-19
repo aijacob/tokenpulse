@@ -11,7 +11,7 @@ const SRC = process.env.TP_SRC || path.resolve(__dirname, '..');
 const EXT = path.join(os.tmpdir(), 'tp-errpage');
 execSync(`rm -rf ${EXT} && cp -r ${SRC} ${EXT}`);
 const man = JSON.parse(fs.readFileSync(`${EXT}/manifest.json`));
-man.host_permissions = man.optional_host_permissions;
+man.host_permissions = [...(man.host_permissions || []), ...(man.optional_host_permissions || [])];
 fs.writeFileSync(`${EXT}/manifest.json`, JSON.stringify(man));
 // TP_PROBE=1 plants one known error, to prove the errors list is being collected.
 if (process.env.TP_PROBE) {

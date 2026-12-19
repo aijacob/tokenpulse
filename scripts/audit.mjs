@@ -20,12 +20,16 @@ const pass = (msg) => passes.push(msg);
 
 const m = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'));
 const ALLOWED_PERMISSIONS = new Set(['alarms', 'notifications', 'scripting', 'sidePanel']);
-const AI_HOSTS = ['claude.ai', 'chatgpt.com', 'chat.openai.com', 'gemini.google.com', 'grok.com', 'www.perplexity.ai', 'perplexity.ai', 'chat.deepseek.com', 'chat.mistral.ai', 'copilot.microsoft.com'];
+const AI_HOSTS = ['claude.ai', 'chatgpt.com', 'chat.openai.com', 'gemini.google.com', 'grok.com', 'www.perplexity.ai', 'perplexity.ai', 'chat.deepseek.com', 'chat.mistral.ai', 'copilot.microsoft.com', 'www.kimi.com', 'kimi.com', 'www.kimi.ai', 'kimi.ai', 'cursor.com', 'www.cursor.com'];
 
 if (m.manifest_version !== 3) fail('Manifest must be version 3');
 const extra = (m.permissions || []).filter((p) => !ALLOWED_PERMISSIONS.has(p));
 if (extra.length) fail(`Unexpected permissions: ${extra.join(', ')}`); else pass(`Permissions limited to ${[...ALLOWED_PERMISSIONS].join(', ')}`);
-if (m.host_permissions?.length) fail('Host access must be optional, granted per site by the person'); else pass('No host access at install; every site is opt-in');
+// The AI sites are granted at install so every AI works from the start; nothing else may be.
+const hostOf = (o) => o.replace(/^https:\/\//, '').replace(/\/\*$/, '');
+const badHosts = (m.host_permissions || []).filter((o) => !o.startsWith('https://') || !AI_HOSTS.includes(hostOf(o)));
+if (badHosts.length) fail(`Install-time host access beyond the AI sites: ${badHosts.join(', ')}`); else pass(`Install-time host access limited to the ${(m.host_permissions || []).length} AI site patterns`);
+if ((m.host_permissions || []).some((o) => /<all_urls>|\*:\/\/\*|https:\/\/\*\//.test(o))) fail('Wildcard host access found');
 const optExtra = (m.optional_permissions || []).filter((p) => p !== 'nativeMessaging');
 if (optExtra.length) fail(`Unexpected optional permissions: ${optExtra.join(', ')}`); else pass('Only optional permission is nativeMessaging, for the companion, asked for when you connect coding agents');
 for (const o of m.optional_host_permissions || []) {
@@ -89,9 +93,12 @@ if (clean) pass(`No HTML injection, no string eval, no chrome.storage, no third-
 
 // fetch() only in the two places that talk to AI sites, each behind an allow list.
 const fetchers = files.filter((f) => /\bfetch\s*\(/.test(readFileSync(f, 'utf8'))).map((f) => relative(ROOT, f)).sort();
-const expected = ['src/background/net.js', 'src/background/status.js', 'src/content/content.js'];
-if (JSON.stringify(fetchers) !== JSON.stringify(expected)) fail(`Unexpected network code in: ${fetchers.join(', ')}`);
-else pass('Network calls only in net.js and content.js behind one allow list, plus the opt-in status check; the page hook makes none');
+const expected = ['src/background/net.js', 'src/background/status.js', 'src/content/content.js', 'src/lib/i18n.js'];
+// i18n.js may only read TokenPulse's own translation files.
+const i18nFetches = [...readFileSync(join(ROOT, 'src/lib/i18n.js'), 'utf8').matchAll(/\bfetch\s*\(([^)]*\))/g)].map((m) => m[1]);
+const i18nOwnOnly = i18nFetches.length === 1 && /^chrome\.runtime\.getURL\(`src\/i18n\/\$\{code\}\.json`\)$/.test(i18nFetches[0]);
+if (JSON.stringify(fetchers) !== JSON.stringify(expected) || !i18nOwnOnly) fail(`Unexpected network code in: ${fetchers.join(', ')}`);
+else pass('Network calls only in net.js and content.js behind one allow list, plus the opt-in status check and its own translation files; the page hook makes none');
 {
   const st = readFileSync(join(ROOT, 'src/background/status.js'), 'utf8');
   const fetches = [...st.matchAll(/fetch\(([^,)]+)/g)].map((m) => m[1].trim());

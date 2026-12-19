@@ -1,6 +1,6 @@
 # TokenPulse: AI Token Monitoring & Analytics
 
-One meter for every AI you use, in the browser and on your computer. TokenPulse shows the real limits Claude, Codex and Grok report, counts the tokens you send and receive on ChatGPT, Gemini, Perplexity, DeepSeek, Le Chat and Copilot, reads exact usage from Claude Code, Codex and Gemini CLI, and tells you whether you're ahead of pace, on track or behind before you hit a wall. Everything stays on your device.
+One meter for every AI you use, in the browser and on your computer. TokenPulse shows the real limits Claude, Codex, Grok and Cursor report, counts the tokens you send and receive on ChatGPT, Gemini, Perplexity, DeepSeek, Le Chat, Copilot and Kimi, reads exact usage from Claude Code, Codex and Gemini CLI, and tells you whether you're ahead of pace, on track or behind before you hit a wall. Everything stays on your device, in 13 languages.
 
 ![TokenPulse dashboard](docs/dashboard.png)
 
@@ -14,11 +14,15 @@ One meter for every AI you use, in the browser and on your computer. TokenPulse 
 | ChatGPT | Uses left of Thinking, images, file uploads, long pastes and deep research, with reset times, as ChatGPT reports them; any limit you've hit | Counted exactly (same tokenizer) |
 | Gemini | Not published by Google | Counted |
 | Perplexity, DeepSeek, Le Chat, Copilot | Not published | Counted (beta) |
+| Kimi (kimi.com and kimi.ai) | Not published by Moonshot AI | Estimated (beta) |
+| Cursor, now Grok Build | Included usage, Auto and Composer, named models, and the weekly pool on paid plans, read from your cursor.com dashboard while it is open (beta) | Not visible to a browser |
 | Claude Code | Your Claude plan's limits (above); Claude usage while it works is labelled Claude Code | Exact, from its logs, with cache reads and writes |
 | Codex (CLI, IDE, app) | Real 5-hour, weekly and per-model limits from the Codex app, or from Codex on chatgpt.com | Exact, from its logs, with cached input |
 | Gemini CLI | Not published | Exact, from its logs |
 
 Tokens are counted locally with OpenAI's o200k tokenizer from the text on the page. That's exact for ChatGPT and a close estimate for the others, whose tokenizers aren't public. Files, images, web results and hidden reasoning never appear on the page, so they aren't counted. Where a site reports its own limit, TokenPulse shows that number instead of guessing.
+
+Cursor has no public usage API, so TokenPulse reads the same figures its dashboard at cursor.com/dashboard shows, through the dashboard's own requests and your existing sign-in. SpaceX renamed Cursor to Grok Build on 1 December 2026; if those requests change, the Cursor figures stop until TokenPulse is updated, and nothing else is affected.
 
 ## Coding agents
 
@@ -48,7 +52,8 @@ The companion is a Chrome native messaging host. Chrome starts it only when Toke
 - **Draft counter.** The tokens in the message you are typing, in the message box and at the top of the chat, with what the next turn will read in total.
 - **Next turn at API prices.** What the whole Claude context would cost as input through the API, fresh and from the prompt cache, so long chats have a visible price.
 - **Take it with you, even after you run out.** Copy a chat as Markdown, download it as a .md file, or download a hand-off file: the whole conversation with a note asking the next AI to pick up where you left off. All of these read the page, so they use none of your usage and work when an account has hit its limit. Attach the file to a chat on another account or another AI.
-- **Switch AI for a task, and come back.** From any chat, send the conversation to Claude, ChatGPT, Gemini, Grok, Perplexity, DeepSeek, Le Chat or Copilot with a task: continue it, get a second opinion, check or improve the last reply, research it on the web, or your own instruction. A new chat opens there with everything in its message box, ready to send. When that AI answers, **Back to Claude** (or wherever you started) puts its reply into your original chat's message box, so Claude to Gemini to Claude takes two clicks. Long chats keep the first message and the most recent ones, and say how many were left out. The dashboard's chat list can move a chat without opening it.
+- **Your language.** TokenPulse speaks English, Arabic (right to left), Hindi, Spanish, French, German, Portuguese (Brazil), Japanese, Korean, Chinese (Simplified), Russian, Turkish and Indonesian. It follows your browser's language, or pick one in settings under Look. Dates, times and numbers follow the language too.
+- **Switch AI for a task, and come back.** From any chat, send the conversation to Claude, ChatGPT, Gemini, Grok, Perplexity, DeepSeek, Le Chat, Copilot or Kimi with a task: continue it, get a second opinion, check or improve the last reply, research it on the web, or your own instruction. A new chat opens there with everything in its message box, ready to send. When that AI answers, **Back to Claude** (or wherever you started) puts its reply into your original chat's message box, so Claude to Gemini to Claude takes two clicks. Long chats keep the first message and the most recent ones, and say how many were left out. The dashboard's chat list can move a chat without opening it. **Send to Cursor** opens the Cursor app with the chat and your task as a prompt through Cursor's prompt link, trimmed to fit its 10,000-character limit, with the full chat on your clipboard.
 - **Pill on the page.** A small bar on each AI site showing its limits, your pace, tokens in this chat and how full the conversation is, today's total, and peak hours. Drag it anywhere, click it for details.
 - **What your coding agents would cost on the API.** Claude Code, Codex and Gemini CLI usage priced at each maker's API list price, per model and per range, so you can see what your plan is worth. Prices are built in and editable, and you can add any model. Costs can show in your own currency at a rate you set; TokenPulse never looks rates up.
 - **Use it or lose it.** An alert when a Claude or Codex weekly limit is about to reset with much of it still unused.
@@ -73,7 +78,7 @@ The companion is a Chrome native messaging host. Chrome starts it only when Toke
 
 TokenPulse is built so that a hostile web page, another extension or a stolen laptop profile gets as little as possible. See [SECURITY.md](SECURITY.md) for the full threat model.
 
-- **No access until you grant it.** At install TokenPulse can't touch any website. You turn on each AI one at a time and Chrome asks you to allow that one site. It never asks for all sites, tabs, cookies, history or web requests.
+- **Only the AI sites, and you choose which.** TokenPulse asks at install for the AI chat sites it supports and nothing else, so every AI works from the start. Turn off any you don't use in settings and it stops reading that site at once; Chrome's own site-access menu works too. It never asks for all sites, tabs, cookies, history or web requests.
 - **Talks only to the AI sites you turned on.** There's no TokenPulse server, no analytics and no third-party code. Requests to AI sites are limited to an allow list of read-only usage endpoints, checked in two places.
 - **Never keeps your messages.** Message text is counted in memory and dropped. Only token counts are stored, plus a keyed HMAC so a message isn't counted twice. The key is generated in your browser and can't be exported.
 - **Storage pages can't reach.** History lives in IndexedDB on the extension's own origin, which web pages and content scripts can't open. TokenPulse doesn't use `chrome.storage` at all.
@@ -100,7 +105,7 @@ From GitHub:
 1. Download the latest release zip and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and pick the folder that contains `manifest.json`.
-4. In the settings page that opens, turn on the AIs you use.
+4. Every AI is on. In the settings page that opens, turn off any you don't use.
 5. Pin TokenPulse from the puzzle-piece menu.
 
 Works in Chrome, Edge, Brave, Arc and other Chromium browsers, version 116 or later.
@@ -123,7 +128,9 @@ adapters.js + content.js                   ├──────▶ db.js       
   once to be counted, draws the pill   ◀──── pill state
 ```
 
-No build step. Edit the files and reload the extension. `tests/e2e.cjs` runs the whole extension in Chromium against mocked AI sites; with `TP_FAKE_HOME` set it also connects the real companion to fake Claude Code, Codex and Gemini CLI logs (see `tests/fake-agents.mjs`).
+No build step. Edit the files and reload the extension.
+
+Text on screen is written in English in the code, inside `tr('…')`, and each language has a table in `src/i18n/<code>.json` keyed by that English. `node scripts/i18n.mjs` checks every table against the code (CI runs it too), and `node scripts/i18n.mjs missing ar` lists what a language still needs. The store name and summary for each language are in `_locales/`. `tests/e2e.cjs` runs the whole extension in Chromium against mocked AI sites; with `TP_FAKE_HOME` set it also connects the real companion to fake Claude Code, Codex and Gemini CLI logs (see `tests/fake-agents.mjs`).
 
 ## Project layout
 
@@ -151,7 +158,7 @@ The photographs in `images/` (the oscilloscope, the trace close-up and the desk)
 
 ## Not affiliated
 
-TokenPulse is an independent open-source project. It isn't made by, endorsed by or affiliated with Anthropic, OpenAI, Google, xAI, Perplexity, DeepSeek, Mistral or Microsoft. The log formats it reads were learned from the open-source projects ccusage and CodexBar. Product names are trademarks of their owners. TokenPulse relies on how these sites work today, which can change without notice; when one does, please open an issue.
+TokenPulse is an independent open-source project. It isn't made by, endorsed by or affiliated with Anthropic, OpenAI, Google, xAI, SpaceX, Perplexity, DeepSeek, Mistral, Microsoft or Moonshot AI. The log formats it reads were learned from the open-source projects ccusage and CodexBar. Product names are trademarks of their owners. TokenPulse relies on how these sites work today, which can change without notice; when one does, please open an issue.
 
 ## Licence
 

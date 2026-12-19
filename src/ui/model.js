@@ -1,7 +1,8 @@
 // Turns the service worker's raw state into what the pages draw.
 
+import { tr, N_ } from '../lib/i18n.js';
 import { byId, PROVIDERS } from '../lib/providers.js';
-import { primaryLimit, elapsedPct, level, burnRate, projectFull, findLimit, HOUR } from '../lib/usage.js';
+import { primaryLimit, elapsedPct, level, burnRate, projectFull, findLimit, HOUR, limitLabel } from '../lib/usage.js';
 import { paceStatus, budgetPace, dayElapsed, weekElapsed } from '../lib/pace.js';
 import { peakNow, isPeak } from '../lib/peak.js';
 import { clock, duration, dayKey, pts, money } from './common.js';
@@ -20,23 +21,23 @@ function codexElapsed(w, now) {
 function agoShort(t, now) {
   const m = Math.round((now - t) / 60000);
   if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
+  if (m < 60) return tr('$1 min ago', m);
   return clock(t, now);
 }
 
 function claudeForecast(l, u, hist, now) {
-  if (l.percent >= 100) return l.resetsAt ? `Limit reached. You can send again in ${duration(l.resetsAt - now)}.` : 'Limit reached.';
-  if (l.key === 'weekly' && u.pace?.state === 'heads_up' && u.pace.runsOutAt) return `claude.ai expects this to run out ${clock(u.pace.runsOutAt)}, before it resets.`;
+  if (l.percent >= 100) return l.resetsAt ? tr('Limit reached. You can send again in $1.', duration(l.resetsAt - now)) : tr('Limit reached.');
+  if (l.key === 'weekly' && u.pace?.state === 'heads_up' && u.pace.runsOutAt) return tr('claude.ai expects this to run out $1, before it resets.', clock(u.pace.runsOutAt));
   if (l.key !== 'session') return null;
   const from = Math.max(l.resetsAt && l.windowMs ? l.resetsAt - l.windowMs : now - HOUR, now - HOUR);
   const series = hist.filter((p) => p.t >= from && Number.isFinite(p.session)).map((p) => ({ t: p.t, v: p.session }));
   series.push({ t: now, v: l.percent });
   const rate = burnRate(series, now);
-  if (!rate) return 'No usage in the last hour.';
+  if (!rate) return tr('No usage in the last hour.');
   const proj = projectFull(l, rate, now);
-  if (proj?.beforeReset) return `About ${pts(rate)}% an hour lately. At that rate you hit the limit around ${clock(proj.at)}${l.resetsAt ? `, ${duration(l.resetsAt - proj.at)} before it resets` : ''}.`;
+  if (proj?.beforeReset) return tr('About $1% an hour lately. At that rate you hit the limit around $2$3.', pts(rate), clock(proj.at), l.resetsAt ? tr(', $1 before it resets', duration(l.resetsAt - proj.at)) : '');
   const left = Math.max(0, 100 - l.percent - rate * ((l.resetsAt - now) / HOUR));
-  return `About ${pts(rate)}% an hour lately. At that rate about ${Math.round(left)}% is left when it resets.`;
+  return tr('About $1% an hour lately. At that rate about $2% is left when it resets.', pts(rate), Math.round(left));
 }
 
 // claude.ai sends its own projection for the all-models weekly limit; it wins over the simple maths.
@@ -56,17 +57,17 @@ export function limitGroups(st) {
     const c = st.claude;
     const u = c?.usage;
     const g = { provider: 'claude', name: 'Claude', rows: [], message: null, extra: null, lastReply: null, error: u?.error || null, checkedAt: u?.checkedAt };
-    if (!c?.orgId) g.message = 'Open claude.ai once in this browser so TokenPulse can find your account.';
-    else if (!u?.limits) g.message = u?.error === 'signed-out' ? 'Sign in to claude.ai in this browser.' : 'Checking your Claude usage.';
-    else if (!u.limits.length) g.message = 'claude.ai reports no usage limits for this plan.';
+    if (!c?.orgId) g.message = tr('Open claude.ai once in this browser so TokenPulse can find your account.');
+    else if (!u?.limits) g.message = u?.error === 'signed-out' ? tr('Sign in to claude.ai in this browser.') : tr('Checking your Claude usage.');
+    else if (!u.limits.length) g.message = tr('claude.ai reports no usage limits for this plan.');
     else {
       const primary = primaryLimit(u);
       for (const l of [primary, ...u.limits.filter((x) => x !== primary)]) {
         const e = elapsedPct(l, now);
         g.rows.push({
-          key: l.key, name: l.label, value: `${Math.round(l.percent)}%`, percent: l.percent, elapsed: e,
+          key: l.key, name: limitLabel(l), value: `${Math.round(l.percent)}%`, percent: l.percent, elapsed: e,
           level: level(l, u, now), pace: weeklyPace(l, u, e),
-          resetText: l.resetsAt ? `Resets ${clock(l.resetsAt, now)}` : 'No reset scheduled',
+          resetText: l.resetsAt ? tr('Resets $1', clock(l.resetsAt, now)) : tr('No reset scheduled'),
           note: claudeForecast(l, u, c.hist || [], now), primary: l === primary,
         });
       }
@@ -91,13 +92,13 @@ export function limitGroups(st) {
       const used = expired ? 0 : (1 - e.remaining / e.total) * 100;
       const el = e.windowMs && e.resetsAt ? Math.max(0, (1 - (e.resetsAt - now) / e.windowMs) * 100) : null;
       g.rows.push({
-        key: `${m.model}-${e.effort}`, name: `${grokModelName(m.model)}${e.effort ? `, ${e.effort} effort` : ''}`,
-        value: expired ? `${e.total} of ${e.total} left` : `${e.remaining} of ${e.total} left`, percent: used, elapsed: expired ? null : el,
+        key: `${m.model}-${e.effort}`, name: `${grokModelName(m.model)}${e.effort ? tr(', $1 effort', e.effort) : ''}`,
+        value: expired ? tr('$1 of $2 left', e.total, e.total) : tr('$1 of $2 left', e.remaining, e.total), percent: used, elapsed: expired ? null : el,
         level: used >= 90 ? 'danger' : used >= 75 ? 'warn' : 'ok', pace: paceStatus(used, el),
-        resetText: e.resetsAt && e.resetsAt > now ? `Resets ${clock(e.resetsAt, now)}` : `Checked ${clock(m.at, now)}`,
+        resetText: e.resetsAt && e.resetsAt > now ? tr('Resets $1', clock(e.resetsAt, now)) : tr('Checked $1', clock(m.at, now)),
       });
     }
-    if (!g.rows.length) g.message = 'Send a message on grok.com and its query allowance shows up here.';
+    if (!g.rows.length) g.message = tr('Send a message on grok.com and its query allowance shows up here.');
     groups.push(g);
   }
 
@@ -107,10 +108,10 @@ export function limitGroups(st) {
     const winLabel = (w, fb) => {
       const m = w?.windowMinutes;
       if (!m) return fb;
-      if (m <= 48 * 60) return `${Math.round(m / 60)}-hour limit`;
-      if (m >= 7 * 1440 - 60 && m <= 7 * 1440 + 60) return 'Weekly limit';
-      if (m >= 28 * 1440 && m <= 31 * 1440) return 'Monthly limit';
-      return `${Math.round(m / 1440)}-day limit`;
+      if (m <= 48 * 60) return tr('$1-hour limit', Math.round(m / 60));
+      if (m >= 7 * 1440 - 60 && m <= 7 * 1440 + 60) return tr('Weekly limit');
+      if (m >= 28 * 1440 && m <= 31 * 1440) return tr('Monthly limit');
+      return tr('$1-day limit', Math.round(m / 1440));
     };
     for (const snap of [cx.main, ...(cx.extra || [])]) {
       for (const [k, w0] of [['primary', snap.primary], ['secondary', snap.secondary]]) {
@@ -119,17 +120,17 @@ export function limitGroups(st) {
         const expired = w0.resetsAt && w0.resetsAt <= now;
         const w = expired ? { ...w0, usedPercent: 0, resetsAt: null } : w0;
         const e = codexElapsed(w, now);
-        const name = `${snap.id && snap.id !== 'codex' && snap.name ? `${snap.name}, ` : ''}${winLabel(w, k === 'primary' ? 'Short limit' : 'Long limit')}`;
+        const name = `${snap.id && snap.id !== 'codex' && snap.name ? `${snap.name}, ` : ''}${winLabel(w, k === 'primary' ? tr('Short limit') : tr('Long limit'))}`;
         g.rows.push({
           key: `${snap.id}-${k}`, name, value: `${Math.round(w.usedPercent)}%`, percent: w.usedPercent, elapsed: e,
           level: w.usedPercent >= 90 ? 'danger' : w.usedPercent >= 75 || paceStatus(w.usedPercent, e) === 'ahead' ? 'warn' : 'ok',
           pace: paceStatus(w.usedPercent, e),
-          resetText: expired ? 'Reset since the last reading' : w.resetsAt && w.resetsAt > now ? `Resets ${clock(w.resetsAt, now)}` : `Checked ${clock(cx.at, now)}`,
+          resetText: expired ? tr('Reset since the last reading') : w.resetsAt && w.resetsAt > now ? tr('Resets $1', clock(w.resetsAt, now)) : tr('Checked $1', clock(cx.at, now)),
           primary: snap === cx.main && k === 'primary',
         });
       }
     }
-    g.note = cx.source === 'codex-app' ? `From the Codex app, ${agoShort(cx.at, now)}` : cx.source === 'codex-web' ? `From Codex on chatgpt.com, ${agoShort(cx.at, now)}` : `From your last Codex session, ${agoShort(cx.at, now)}`;
+    g.note = cx.source === 'codex-app' ? tr('From the Codex app, $1', agoShort(cx.at, now)) : cx.source === 'codex-web' ? tr('From Codex on chatgpt.com, $1', agoShort(cx.at, now)) : tr('From your last Codex session, $1', agoShort(cx.at, now));
     if (cx.main.plan) g.plan = String(cx.main.plan).replace(/^./, (x) => x.toUpperCase());
     groups.push(g);
   }
@@ -141,13 +142,42 @@ export function limitGroups(st) {
     for (const i of items) {
       const out = i.state === 'blocked' || i.remaining === 0;
       g.rows.push({
-        key: i.key || i.label, name: i.label, value: i.state === 'blocked' ? 'Limit reached' : `${i.remaining ?? '–'} left`,
+        key: i.key || i.label, name: tr(i.label), value: i.state === 'blocked' ? tr('Limit reached') : tr('$1 left', i.remaining ?? '–'),
         percent: i.state === 'blocked' ? 100 : null, level: out ? 'danger' : i.remaining === 1 ? 'warn' : 'ok', pace: out ? 'done' : null,
-        resetText: i.resetsAt ? `${out ? 'Available' : 'Resets'} ${clock(i.resetsAt, now)}` : '',
+        resetText: i.resetsAt ? `${out ? tr('Available') : tr('Resets')} ${clock(i.resetsAt, now)}` : '',
       });
     }
-    if (g.rows.length && st.chatgpt?.at) g.note = `From chatgpt.com, ${agoShort(st.chatgpt.at, now)}. Updates when a ChatGPT page loads.`;
-    if (!g.rows.length) g.message = 'Open chatgpt.com once to see what is left of Thinking, images, uploads and deep research.';
+    if (g.rows.length && st.chatgpt?.at) g.note = tr('From chatgpt.com, $1. Updates when a ChatGPT page loads.', agoShort(st.chatgpt.at, now));
+    if (!g.rows.length) g.message = tr('Open chatgpt.com once to see what is left of Thinking, images, uploads and deep research.');
+    groups.push(g);
+  }
+
+  // Cursor (now Grok Build): plan usage read from the cursor.com dashboard.
+  if (st.enabled.includes('cursor')) {
+    const c = st.cursor;
+    const g = { provider: 'cursor', name: 'Cursor', rows: [], message: null, plan: c?.plan ? c.plan.replace(/^./, (x) => x.toUpperCase()) : null };
+    const span = c?.start && c?.end && c.end > c.start ? c.end - c.start : null;
+    const cycleEl = span && now < c.end ? Math.min(100, Math.max(0, ((now - c.start) / span) * 100)) : null;
+    const row = (key, name, p, resetsAt, el) => ({
+      key, name, value: `${Math.round(p)}%`, percent: Math.min(100, p), elapsed: el,
+      level: p >= 90 ? 'danger' : p >= 75 ? 'warn' : 'ok', pace: paceStatus(p, el),
+      resetText: resetsAt && resetsAt > now ? tr('Resets $1', clock(resetsAt, now)) : tr('Checked $1', clock(c.at, now)),
+    });
+    if (c && !c.error) {
+      if (c.unlimited) g.message = tr('Your Cursor plan is unlimited.');
+      else if (c.noIncluded && !c.pool) g.message = tr('Your $1 plan has no included usage to track.', g.plan || tr('Cursor'));
+      else if (c.total !== null && !c.noIncluded) {
+        g.rows.push(row('cursor-total', tr('Included usage'), c.total, c.end, cycleEl));
+        if (c.auto !== null) g.rows.push(row('cursor-auto', tr('Auto and Composer'), c.auto, c.end, cycleEl));
+        if (c.api !== null) g.rows.push(row('cursor-api', tr('Named models (API)'), c.api, c.end, cycleEl));
+      }
+      if (c.pool) {
+        const win = c.pool.start && c.pool.resetsAt > c.pool.start ? c.pool.resetsAt - c.pool.start : null;
+        const el = win && c.pool.resetsAt > now ? Math.min(100, Math.max(0, (1 - (c.pool.resetsAt - now) / win) * 100)) : null;
+        g.rows.push(row('cursor-pool', c.pool.label || tr('Weekly pool'), c.pool.percent, c.pool.resetsAt, el));
+      }
+      g.note = tr('From cursor.com, $1. Updates while a cursor.com tab is open.', agoShort(c.at, now));
+    } else g.message = c?.error === 'signed-out' ? tr('Sign in on cursor.com to see your Cursor plan usage.') : tr('Open cursor.com/dashboard while signed in, and your Cursor plan usage shows up here.');
     groups.push(g);
   }
   return groups;
@@ -171,7 +201,7 @@ export function tokenSummary(st, range) {
   const now = st.now;
   const from = range === '7d' ? dayKey(now - 6 * DAY) : dayKey(now);
   const by = totals(st.hours, from);
-  const rows = PROVIDERS.filter((p) => by[p.id] || st.enabled.includes(p.id)).map((p) => {
+  const rows = PROVIDERS.filter((p) => by[p.id] || (st.enabled.includes(p.id) && p.chat !== false)).map((p) => {
     const r = by[p.id] || { in: 0, out: 0, msgs: 0 };
     return { id: p.id, name: p.name, in: r.in, out: r.out, msgs: r.msgs, total: r.in + r.out };
   }).sort((a, b) => b.total - a.total);
@@ -318,7 +348,7 @@ export { elapsedPct, paceStatus };
 export const AGENTS = [
   { id: 'claude-code', name: 'Claude Code', color: 'claude' },
   { id: 'codex', name: 'Codex', color: 'chatgpt' },
-  { id: 'gemini-cli', name: 'Gemini CLI', color: 'gemini' },
+  { id: 'gemini-cli', name: N_('Gemini CLI'), color: 'gemini' },
 ];
 
 const R = { in: 0, out: 1, cacheRead: 2, cacheWrite: 3, msgs: 4, reasoning: 5 };

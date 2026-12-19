@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "TokenPulse：AI 令牌监控与分析"
+  },
+  "extDescription": {
+    "message": "查看 AI 聊天和编程额度已用多少、使用节奏以及各额度何时重置。数据仅保存在你的设备上，保护隐私。"
+  }
+}

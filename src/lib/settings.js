@@ -1,42 +1,44 @@
 // TokenPulse settings: the defaults, and a merge that keeps unknown or malformed values out.
 
+import { CODES, N_ } from './i18n.js';
 import { DEFAULT_PEAK } from './peak.js';
 import { PROVIDER_IDS } from './providers.js';
 
 export const SECTIONS = [
-  { id: 'limits', name: 'Limit rings', hint: 'One ring per limit, with your pace' },
-  { id: 'tokens', name: 'Today and this week', hint: 'Token totals compared with yesterday and last week' },
-  { id: 'pulse', name: 'Pulse', hint: 'Your last 24 hours as a pulse line, hover for details' },
-  { id: 'agents', name: 'Coding agents', hint: 'Claude Code, Codex and Gemini CLI on this computer' },
-  { id: 'achievements', name: 'Achievements', hint: 'Badges earned from your own usage' },
-  { id: 'chats', name: 'Heaviest chats', hint: 'The conversations that used the most' },
-  { id: 'peak', name: 'Peak hours', hint: 'When Claude sessions drain faster' },
+  { id: 'limits', name: N_('Limit rings'), hint: N_('One ring per limit, with your pace') },
+  { id: 'tokens', name: N_('Today and this week'), hint: N_('Token totals compared with yesterday and last week') },
+  { id: 'pulse', name: N_('Pulse'), hint: N_('Your last 24 hours as a pulse line, hover for details') },
+  { id: 'agents', name: N_('Coding agents'), hint: N_('Claude Code, Codex and Gemini CLI on this computer') },
+  { id: 'achievements', name: N_('Achievements'), hint: N_('Badges earned from your own usage') },
+  { id: 'chats', name: N_('Heaviest chats'), hint: N_('The conversations that used the most') },
+  { id: 'peak', name: N_('Peak hours'), hint: N_('When Claude sessions drain faster') },
 ];
 
 export const ACCENTS = {
-  pulse: { name: 'Pulse', a: '#3EC6F5', b: '#8B5CF6', c: '#F062B8' },
-  cyan: { name: 'Cyan', a: '#3EC6F5', b: '#3EC6F5', c: '#3EC6F5' },
-  violet: { name: 'Violet', a: '#8B5CF6', b: '#8B5CF6', c: '#8B5CF6' },
-  pink: { name: 'Pink', a: '#F062B8', b: '#F062B8', c: '#F062B8' },
-  mint: { name: 'Mint', a: '#3ED6A0', b: '#3ED6A0', c: '#3ED6A0' },
+  pulse: { name: N_('Pulse'), a: '#3EC6F5', b: '#8B5CF6', c: '#F062B8' },
+  cyan: { name: N_('Cyan'), a: '#3EC6F5', b: '#3EC6F5', c: '#3EC6F5' },
+  violet: { name: N_('Violet'), a: '#8B5CF6', b: '#8B5CF6', c: '#8B5CF6' },
+  pink: { name: N_('Pink'), a: '#F062B8', b: '#F062B8', c: '#F062B8' },
+  mint: { name: N_('Mint'), a: '#3ED6A0', b: '#3ED6A0', c: '#3ED6A0' },
 };
 
 export const BADGE_SOURCES = [
-  { id: 'auto', name: 'Automatic: Claude session if on, otherwise tokens today' },
-  { id: 'claude-session', name: 'Claude 5-hour session' },
-  { id: 'claude-weekly', name: 'Claude weekly limit' },
-  { id: 'claude-tightest', name: 'Whichever Claude limit is fullest' },
-  { id: 'grok', name: 'Grok queries used, fullest model' },
-  { id: 'codex-primary', name: 'Codex 5-hour limit' },
-  { id: 'codex-secondary', name: 'Codex weekly limit' },
-  { id: 'agents-today', name: 'Coding agent tokens today' },
-  { id: 'tokens-today', name: 'Tokens today, all AIs' },
-  { id: 'budget', name: 'Daily token budget used' },
-  { id: 'rotate', name: 'Take turns: every limit you have, one at a time' },
-  { id: 'off', name: 'No badge' },
+  { id: 'auto', name: N_('Automatic: Claude session if on, otherwise tokens today') },
+  { id: 'claude-session', name: N_('Claude 5-hour session') },
+  { id: 'claude-weekly', name: N_('Claude weekly limit') },
+  { id: 'claude-tightest', name: N_('Whichever Claude limit is fullest') },
+  { id: 'grok', name: N_('Grok queries used, fullest model') },
+  { id: 'codex-primary', name: N_('Codex 5-hour limit') },
+  { id: 'codex-secondary', name: N_('Codex weekly limit') },
+  { id: 'agents-today', name: N_('Coding agent tokens today') },
+  { id: 'tokens-today', name: N_('Tokens today, all AIs') },
+  { id: 'budget', name: N_('Daily token budget used') },
+  { id: 'rotate', name: N_('Take turns: every limit you have, one at a time') },
+  { id: 'off', name: N_('No badge') },
 ];
 
 export const DEFAULT_SETTINGS = {
+  language: 'auto',           // auto: the browser's language, or one of CODES in lib/i18n.js
   theme: 'system',            // system | light | dark
   accent: 'pulse',            // key of ACCENTS
   density: 'comfortable',     // comfortable | compact
@@ -113,6 +115,7 @@ export function normalize(input) {
   const d = DEFAULT_SETTINGS;
   const out = structuredClone(d);
 
+  out.language = pick(i.language, ['auto', ...CODES], d.language);
   out.theme = pick(i.theme, ['system', 'light', 'dark'], d.theme);
   out.accent = pick(i.accent, Object.keys(ACCENTS), d.accent);
   out.density = pick(i.density, ['comfortable', 'compact'], d.density);
