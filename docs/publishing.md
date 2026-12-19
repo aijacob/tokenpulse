@@ -40,7 +40,7 @@ Publishing needs 2-step verification on the Google account.
 
 1. In [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/), open **Publish API**, turn on the new experience, and click **Create API credentials**.
 2. Save `EDGE_CLIENT_ID` and `EDGE_API_KEY`. API keys expire; Partner Center shows the date, and a new key goes into the same secret.
-3. Save `EDGE_PRODUCT_ID`: the GUID on the extension's Overview page under Extension identity (also in the address bar between `microsoftedge/` and `/packages`). It is not the Store ID.
+3. Save `EDGE_PRODUCT_ID`: `20f9d3f0-59b7-4d49-92cd-378a17a23f2f` (the Product ID under Extension identity in Partner Center; not the Store ID).
 
 An update can't be submitted while an earlier version is still in review.
 
