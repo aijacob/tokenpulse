@@ -1,6 +1,7 @@
 // Shared pieces for TokenPulse's pages: look, formatting, icons and the meter row.
 
-import { tr, N_, locale } from '../lib/i18n.js';
+import { tr, N_, locale, weekday, listOf } from '../lib/i18n.js';
+import { localSchedule, nextLocalShift, localZone } from '../lib/peak.js';
 import { h, s } from '../lib/dom.js';
 import { ACCENTS } from '../lib/settings.js';
 import { PACE_TEXT } from '../lib/pace.js';
@@ -63,6 +64,55 @@ export function duration(ms) {
   if (hr < 24) return rm ? tr('$1 h $2 min', hr, rm) : tr('$1 h', hr);
   const d = Math.floor(hr / 24), rh = hr % 24;
   return rh ? tr('$1 d $2 h', d, rh) : tr('$1 d', d);
+}
+
+// ---------- Claude peak hours in the person's own time ----------
+
+const hm = (min) => new Date(2023, 0, 2, Math.floor(min / 60), min % 60).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
+
+// Weekdays as a range when they run on (Mon to Fri, Tue to Sat, Sun to Thu), else a list.
+function dayText(days) {
+  const set = new Set(days);
+  if (set.size === 7) return tr('Every day');
+  if (set.size >= 3) {
+    for (const first of [1, 2, 3, 4, 5, 6, 0]) {
+      if (!set.has(first) || set.has((first + 6) % 7)) continue;
+      const run = Array.from({ length: set.size }, (_, i) => (first + i) % 7);
+      if (run.every((d) => set.has(d))) return tr('$1 to $2', weekday(first), weekday(run[run.length - 1]));
+    }
+  }
+  return listOf([1, 2, 3, 4, 5, 6, 0].filter((d) => set.has(d)).map(weekday));
+}
+
+// "Mon to Fri, 5:00 PM to 11:00 PM" for a localSchedule().
+export function scheduleText(groups) {
+  return groups.map((g) => (g.nextDay ? tr('$1, $2 to $3 the next day', dayText(g.days), hm(g.start), hm(g.end)) : tr('$1, $2 to $3', dayText(g.days), hm(g.start), hm(g.end)))).join('; ');
+}
+
+// A time zone's everyday name in the page's language: "Pacific Time".
+export function zoneName(zone) {
+  try { return new Intl.DateTimeFormat(locale(), { timeZone: zone, timeZoneName: 'longGeneric' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value || zone; } catch { return zone.split('/').pop().replace(/_/g, ' '); }
+}
+
+// This computer's time zone, as a place and an offset: "Dubai (GMT+4)".
+export function zoneText(zone = localZone(), now = Date.now()) {
+  const place = zone.split('/').pop().replace(/_/g, ' ');
+  let off = '';
+  try { off = new Intl.DateTimeFormat(locale(), { timeZone: zone, timeZoneName: 'shortOffset' }).formatToParts(new Date(now)).find((p) => p.type === 'timeZoneName')?.value || ''; } catch { /* old browser */ }
+  return off ? `${place} (${off})` : place;
+}
+
+// The peak schedule in this computer's time, and when it moves next because clocks change.
+export function peakLocal(cfg, now = Date.now()) {
+  const groups = localSchedule(cfg, now);
+  if (!groups.length) return null;
+  const shift = nextLocalShift(cfg, now);
+  const when = shift ? new Date(shift.at).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }) : null;
+  return {
+    zone: zoneText(localZone(), now),
+    text: scheduleText(groups),
+    shift: shift && shift.at - now < 120 * 864e5 ? tr('From $1, when clocks change: $2.', when, scheduleText(shift.after)) : null,
+  };
 }
 
 export function clock(t, now = Date.now()) {

@@ -5,7 +5,7 @@ import { PACE_TEXT } from '../lib/pace.js';
 import { isPeak, peakWindows, PEAK_FACTS } from '../lib/peak.js';
 import { HOUR } from '../lib/usage.js';
 import { dollars, PRICES_CHECKED } from '../lib/prices.js';
-import { ask, applyLook, themeButton, tokens, clock, duration, ago, icon, logo, meterRow, seg, chatUrl, pts, dayKey, tip, beatingLogo } from '../ui/common.js';
+import { ask, applyLook, themeButton, tokens, clock, duration, ago, icon, logo, meterRow, seg, chatUrl, pts, dayKey, tip, beatingLogo, peakLocal, zoneName } from '../ui/common.js';
 import { limitGroups, tokenSummary, daily, heatmap, heaviestChats, peakInfo, peakUsage, totals, agentsView, agentDaily, AGENTS, hideName, comparisons } from '../ui/model.js';
 import { achievements, BADGE_ICONS } from '../ui/achievements.js';
 
@@ -116,7 +116,7 @@ function summary(st) {
       h('span', { class: 'hlabel' }, tr('Tokens today, chats and coding agents')),
       h('span', { class: 'hbig num' }, tokens(c.today, mode)),
       h('span', { class: 'hsub' }, change(c.todayChange, tr('this time yesterday')) || tr('Your first day of numbers'),
-        today.budget ? h('span', { class: `hpace pace-${today.budget.status}` }, `. ${PACE_TEXT[today.budget.status].label} on your daily budget`) : null),
+        today.budget ? h('span', { class: `hpace pace-${today.budget.status}` }, tr('. $1 on your daily budget', PACE_TEXT[today.budget.status].label)) : null),
       h('div', { class: 'hrow' },
         fig(tr('This week'), tokens(c.week, mode), change(c.weekChange, tr('last week so far'))),
         fig(tr('Last $1 days', range), tokens(span, mode), tr('about $1 a day', tokens(span / range, mode))),
@@ -427,13 +427,14 @@ function peakPanel(st) {
   const win = cfg.enabled ? peakWindows(cfg, st.now - DAY, 8).find((w) => w.end > st.now) : null;
   const sched = h('div', { class: 'list' }, ais.map((a) => {
     const facts = a.id === 'claude' ? PEAK_FACTS.claude : null;
-    const hm = (t) => new Date(t).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
-    const local = facts && win ? tr('Weekdays $1 to $2 your time', hm(win.start), hm(win.end)) : null;
+    const L = facts && win ? peakLocal(cfg, st.now) : null;
+    const local = L ? L.text : null;
     const exempt = a.id === 'claude-code';
     return h('div', { class: 'chat' },
       h('div', { class: 'ct' }, h('span', { class: 'ctitle' }, h('span', { class: 't' }, a.name)),
         h('span', { class: `cval${facts ? '' : ' muted'}` }, facts ? (cfg.enabled ? local : tr('Tracking off')) : exempt ? tr('Exempt on Pro and Max') : tr('None published'))),
-      facts ? h('div', { class: 'csub' }, tr('$1 to $2 $3 time. $4', cfg.start, cfg.end, cfg.timeZone.replace(/_/g, ' '), facts.effect)) : null,
+      L ? h('div', { class: 'csub' }, tr('Shown in your time, $1. Announced as $2 to $3, $4.', L.zone, cfg.start, cfg.end, zoneName(cfg.timeZone)), L.shift ? ` ${L.shift}` : '') : null,
+      facts ? h('div', { class: 'csub' }, tr(facts.effect)) : null,
       facts ? h('div', { class: 'csub' }, `${tr('Sources:')} `, facts.sources.map((s2, i) => [i ? ', ' : '', h('a', { href: s2.url, target: '_blank', rel: 'noopener noreferrer' }, s2.label)])) : null);
   }));
 

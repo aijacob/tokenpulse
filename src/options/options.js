@@ -3,7 +3,7 @@ import { h, mount } from '../lib/dom.js';
 import { PROVIDERS } from '../lib/providers.js';
 import { SECTIONS, ACCENTS, BADGE_SOURCES, normalize } from '../lib/settings.js';
 import { peakNow, DEFAULT_PEAK } from '../lib/peak.js';
-import { ask, applyLook, logo, icon, clock } from '../ui/common.js';
+import { ask, applyLook, logo, icon, clock, peakLocal } from '../ui/common.js';
 import { PRICES_CHECKED, priceFor } from '../lib/prices.js';
 
 const $ = (q) => document.querySelector(q);
@@ -287,19 +287,27 @@ function peakSection() {
   const days = [1, 2, 3, 4, 5, 6, 0].map((d) => [d, weekday(d)]);
   const now = peakNow(P);
   const local = now.active ? tr('Peak hours are on now, until $1 your time.', clock(now.end))
-    : now.next ? tr('Next peak in your time: $1 to $2.', clock(now.next.start), clock(now.next.end)) : tr('No peak hours scheduled.');
+    : now.next ? tr('Next peak in your time: $1 to $2.', clock(now.next.start), clock(now.next.end, now.next.start)) : tr('No peak hours scheduled.');
   return h('section', { id: 'peak' },
     h('h2', {}, tr('Claude peak hours')),
     h('p', { class: 'lead' }, tr('Since 26 March 2026, Claude\'s 5-hour session limit runs out faster on weekdays from 05:00 to 11:00 Pacific time on Free, Pro and Max chat plans. Weekly limits are not affected. Claude Code on Pro and Max has been exempt since 6 May 2026, and verified Ultra accounts have no 5-hour limit. Anthropic announced the window on X rather than in its help centre, so change it here if it moves. No other AI in TokenPulse publishes peak hours.')),
-    h('p', { class: 'small' }, local),
+    (() => {
+      const L = peakLocal(P);
+      return h('div', { class: 'peaklocal' },
+        h('p', { class: 'small' }, tr('Your time zone: $1, from this computer.', L ? L.zone : '')),
+        L ? h('p', { class: 'small' }, h('strong', {}, tr('In your time: $1', L.text))) : null,
+        h('p', { class: 'small' }, local),
+        L?.shift ? h('p', { class: 'small muted' }, L.shift) : null);
+    })(),
     check(tr('Track Claude peak hours'), P.enabled, (v) => { P.enabled = v; save(); }),
     field(tr('Days'), h('div', { class: 'chips' }, days.map(([d, name]) => h('label', { class: 'chip' },
-      h('input', { type: 'checkbox', checked: P.days.includes(d) || null, onchange: (e) => { P.days = e.target.checked ? [...P.days, d] : P.days.filter((x) => x !== d); save(); } }), name)))),
+      h('input', { type: 'checkbox', checked: P.days.includes(d) || null, onchange: (e) => { P.days = e.target.checked ? [...P.days, d] : P.days.filter((x) => x !== d); save(); render(); } }), name)))),
     field(tr('From'), h('div', { class: 'inline' },
-      h('input', { type: 'time', value: P.start, 'aria-label': tr('Peak start'), onchange: (e) => { P.start = e.target.value; save(); } }),
+      h('input', { type: 'time', value: P.start, 'aria-label': tr('Peak start'), onchange: (e) => { P.start = e.target.value; save(); render(); } }),
       h('span', { class: 'muted' }, tr('to')),
-      h('input', { type: 'time', value: P.end, 'aria-label': tr('Peak end'), onchange: (e) => { P.end = e.target.value; save(); } }))),
-    field(tr('In the time zone'), select(zones.map((z) => [z, z.replace(/_/g, ' ')]), P.timeZone, (v) => { P.timeZone = v; save(); })),
+      h('input', { type: 'time', value: P.end, 'aria-label': tr('Peak end'), onchange: (e) => { P.end = e.target.value; save(); render(); } }))),
+    field(tr('Announced in the time zone'), select(zones.map((z) => [z, z.replace(/_/g, ' ')]), P.timeZone, (v) => { P.timeZone = v; save(); render(); })),
+    h('p', { class: 'small muted' }, tr('The days and times above are as Anthropic announced them, in this time zone. TokenPulse turns them into your own time everywhere it shows them, including when clocks change.')),
     h('div', { class: 'buttons' }, h('button', { class: 'btn', onclick: () => { S.peak = structuredClone(DEFAULT_PEAK); save(true); render(); } }, tr('Restore the announced schedule'))));
 }
 
