@@ -61,6 +61,8 @@
     return null;
   }
 
+  // Links to single chats, which sit below the main menu in the left panel.
+  const CHAT_LINKS = { claude: 'a[href^="/chat/"]', chatgpt: 'a[href^="/c/"]' };
   // The left panel's main menu: links that every account has, so the usage section can sit after them.
   const NAV_LINKS = {
     claude: /^\/(recents|projects|artifacts|code|customize|chats)(\/|$|\?)/,
@@ -76,10 +78,11 @@
     for (const nav of navs) {
       const links = [...nav.querySelectorAll('a[href]')].filter((a) => re.test(a.getAttribute('href') || ''));
       if (!links.length) continue;
-      // The smallest block that holds all of these links is the menu; the section goes after it.
-      let box = links[0].parentElement;
-      while (box && box !== nav && !links.every((a) => box.contains(a))) box = box.parentElement;
-      if (!box || box === nav) box = links[links.length - 1].closest('li, div') || links[links.length - 1];
+      // The menu is the largest block around these links that holds no links to single chats.
+      const chats = CHAT_LINKS[id];
+      let box = links[0];
+      while (box.parentElement && box.parentElement !== nav && !box.parentElement.querySelector(chats)) box = box.parentElement;
+      if (!links.every((a) => box.contains(a))) continue;
       return { nav, after: box };
     }
     return null;
@@ -101,8 +104,12 @@
       chatId: pathId(/\/c\/([A-Za-z0-9-]{8,})/),
       onChat: () => /\/c\//.test(location.pathname),
       title: titleFrom(/\s*[-–|]\s*ChatGPT\s*$/i),
-      messages: () => generic().filter((m) => m.node.hasAttribute('data-message-author-role')),
-      streaming: (node) => !!node.querySelector('.result-streaming') || !!document.querySelector('[data-testid="stop-button"]'),
+      // ChatGPT's markup as of December 2026 first, then the older role attribute.
+      messages: () => [
+        ...all('[data-user-message-bubble="true"], [data-message-author-role="user"]', 'user'),
+        ...all('[data-response-body], [data-message-author-role="assistant"]', 'assistant'),
+      ],
+      streaming: (node) => !!node.querySelector('.result-streaming') || !!document.querySelector('[data-testid="stop-button"], button[aria-label*="Stop" i]'),
       text: (node) => text(firstMatch(node, ['.markdown', '.whitespace-pre-wrap'])),
     },
     gemini: {

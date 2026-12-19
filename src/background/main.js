@@ -150,9 +150,10 @@ async function pillState(provider) {
     // Codex shares the ChatGPT account, so its limits belong next to ChatGPT.
     const cx = await db.get('agents:codex');
     state.all = [];
-    for (const [key, name] of [['primary', 'Codex 5-hour'], ['secondary', 'Codex weekly']]) {
+    for (const key of ['primary', 'secondary']) {
       const w = cx?.main?.[key];
       if (!w || !Number.isFinite(w.usedPercent)) continue;
+      const name = `Codex ${codexWindow(w)}`;
       const expired = w.resetsAt && w.resetsAt <= now;
       const used = expired ? 0 : w.usedPercent;
       const win = (w.windowMinutes || 0) * 60000;
@@ -200,6 +201,14 @@ function weeklyLimit(u) {
 }
 
 let rotateAt = 0;
+
+// "5-hour" or "weekly", from the window length Codex itself reports, never assumed.
+function codexWindow(w) {
+  const m = w?.windowMinutes || 0;
+  if (m >= 7 * 1440 - 60 && m <= 7 * 1440 + 60) return 'weekly';
+  if (m >= 60) return `${Math.round(m / 60)}-hour`;
+  return 'limit';
+}
 
 function shortNum(n) {
   if (n < 1000) return String(Math.round(n));
@@ -286,8 +295,8 @@ async function rotateItems(u) {
   if (wk) out.push({ tag: 'W', name: `Claude ${wk.label.toLowerCase()}`, percent: wk.percent, level: level(wk, u) });
   const cx = await db.get('agents:codex');
   const live = (w) => (w?.resetsAt && w.resetsAt <= Date.now() ? 0 : w?.usedPercent);
-  if (cx?.main?.primary) out.push({ tag: 'C', name: 'Codex 5-hour', percent: live(cx.main.primary), level: lv(live(cx.main.primary)) });
-  if (cx?.main?.secondary) out.push({ tag: 'CW', name: 'Codex weekly', percent: live(cx.main.secondary), level: lv(live(cx.main.secondary)) });
+  if (cx?.main?.primary) out.push({ tag: 'C', name: `Codex ${codexWindow(cx.main.primary)}`, percent: live(cx.main.primary), level: lv(live(cx.main.primary)) });
+  if (cx?.main?.secondary) out.push({ tag: 'CW', name: `Codex ${codexWindow(cx.main.secondary)}`, percent: live(cx.main.secondary), level: lv(live(cx.main.secondary)) });
   const g = await db.get('grok:limits', { models: {} });
   let worst = null;
   for (const m of Object.values(g.models)) for (const e of m.entries || []) if (e.total && (!e.resetsAt || e.resetsAt > Date.now())) {
@@ -353,10 +362,14 @@ const clock = (t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric'
 
 async function onPeakAlarm(name) {
   const s = await getSettings();
+  // Peak hours only change the 5-hour session limit, so stay quiet when there is none (verified Ultra).
+  if (!(await enabledProviders()).includes('claude')) return;
+  const u = (await claude.snapshot()).usage;
+  if (u && !findLimit(u, 'session')) return;
   const p = peakNow(s.peak);
   if (name === 'peak-soon' && !p.active && p.next) {
     await fire(s, `peak-soon|${p.next.start}`, `Claude peak hours start at ${clock(p.next.start)}`,
-      `Until ${clock(p.next.end)}, a 5-hour session runs out faster. Weekly limits don't change. Good time to finish heavy work.`);
+      `Until ${clock(p.next.end)}, the 5-hour session limit runs out faster in Claude chat. Weekly limits and Claude Code on Pro and Max are not affected.`);
   }
   if (name === 'peak-end' && !p.active) {
     await fire(s, `peak-end|${new Date().toDateString()}`, 'Claude peak hours are over', 'Sessions go further again until the next peak.');
@@ -501,6 +514,14 @@ async function handlePage(msg, v, sender) {
     case 'tp:side-collapse': {
       const cur = await getSettings();
       await saveSettings({ ...cur, pill: { ...cur.pill, sideCollapsed: msg.collapsed } });
+      changed();
+      return { ok: true };
+    }
+    case 'tp:prefs': {
+      const cur = await getSettings();
+      const pill = { ...cur.pill };
+      for (const k of ['placement', 'show', 'topMeter']) if (msg[k] !== undefined && msg[k] !== null) pill[k] = msg[k];
+      await saveSettings({ ...cur, pill });
       changed();
       return { ok: true };
     }

@@ -187,7 +187,6 @@ function pillSection() {
   const P = S.pill;
   const items = [
     ['limits', 'Limits, with the pace mark'], ['resets', 'Time until each limit resets (the weekly one on hover)'], ['pace', 'Ahead of pace, on track or behind pace'], ['chat', 'Tokens in this chat'],
-    ['context', 'How full this chat is, as a share of the app\'s conversation length'],
     ['today', 'Tokens in your AI chats today (hidden while zero)'], ['peak', 'Claude peak hours'], ['lastReply', 'Cost of the last Claude reply'],
   ];
   const opacityOut = h('span', { class: 'muted num' }, `${P.opacity}%`);
@@ -198,6 +197,7 @@ function pillSection() {
     field('Where', select([['composer', 'In the message box'], ['floating', 'Floating pill']], P.placement, (v) => { P.placement = v; save(); }),
       'If a site\'s message box can\'t be found, the floating pill shows instead.'),
     check('Add a usage section to the left panel (Claude and ChatGPT)', P.sidebar, (v) => { P.sidebar = v; save(); }),
+    check('Show this chat\'s token count at the top of the page', P.topMeter, (v) => { P.topMeter = v; save(); }),
     field('Colours', select([['site', 'Match each AI site'], ['app', 'Use TokenPulse\'s light or dark theme']], P.look, (v) => { P.look = v; save(); }),
       'Matching the site uses its own background, text colour and font, and follows it when you switch the site between light and dark.'),
     field('Size', select([['regular', 'Regular'], ['small', 'Small']], P.size, (v) => { P.size = v; save(); })),
@@ -276,7 +276,7 @@ function peakSection() {
     : now.next ? `Next peak in your time: ${clock(now.next.start)} to ${clock(now.next.end)}.` : 'No peak hours scheduled.';
   return h('section', { id: 'peak' },
     h('h2', {}, 'Claude peak hours'),
-    h('p', { class: 'lead' }, 'Since March 2026, a 5-hour Claude session runs out faster on weekdays from 05:00 to 11:00 Pacific time on Free, Pro, Max and Team chat plans. Weekly limits are unaffected, and Claude Code on Pro and Max has been exempt since May 2026. Anthropic no longer lists the window, so change it here if it moves.'),
+    h('p', { class: 'lead' }, 'Since 26 March 2026, Claude\'s 5-hour session limit runs out faster on weekdays from 05:00 to 11:00 Pacific time on Free, Pro and Max chat plans. Weekly limits are not affected. Claude Code on Pro and Max has been exempt since 6 May 2026, and verified Ultra accounts have no 5-hour limit. Anthropic announced the window on X rather than in its help centre, so change it here if it moves. No other AI in TokenPulse publishes peak hours.'),
     h('p', { class: 'small' }, local),
     check('Track Claude peak hours', P.enabled, (v) => { P.enabled = v; save(); }),
     field('Days', h('div', { class: 'chips' }, days.map(([d, name]) => h('label', { class: 'chip' },

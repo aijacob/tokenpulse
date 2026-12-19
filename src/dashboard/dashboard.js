@@ -1,11 +1,11 @@
 import { h, s, mount } from '../lib/dom.js';
 import { byId, PROVIDERS } from '../lib/providers.js';
 import { PACE_TEXT } from '../lib/pace.js';
-import { isPeak } from '../lib/peak.js';
+import { isPeak, peakWindows, PEAK_FACTS } from '../lib/peak.js';
 import { HOUR } from '../lib/usage.js';
 import { dollars, PRICES_CHECKED } from '../lib/prices.js';
 import { ask, applyLook, themeButton, tokens, clock, duration, ago, icon, logo, meterRow, seg, chatUrl, pts, dayKey, tip, beatingLogo } from '../ui/common.js';
-import { limitGroups, tokenSummary, daily, heatmap, heaviestChats, peakInfo, totals, agentsView, agentDaily, AGENTS, hideName, comparisons } from '../ui/model.js';
+import { limitGroups, tokenSummary, daily, heatmap, heaviestChats, peakInfo, peakUsage, totals, agentsView, agentDaily, AGENTS, hideName, comparisons } from '../ui/model.js';
 import { achievements, BADGE_ICONS } from '../ui/achievements.js';
 
 const $ = (q) => document.querySelector(q);
@@ -378,6 +378,58 @@ function historyPanel(st) {
   return panel('d-hist', 'Limits over the last week', h('span', { class: 'muted' }, st.settings.peak.enabled && st.enabled.includes('claude') ? 'Shaded: Claude peak hours. Hover for values' : 'Hover for values'), shown, 'wide');
 }
 
+// ---------- peak hours ----------
+
+function peakPanel(st) {
+  const cfg = st.settings.peak;
+  const mode = st.settings.numbers;
+  const ais = PROVIDERS.filter((p) => st.enabled.includes(p.id)).map((p) => ({ id: p.id, name: p.name }));
+  if (st.agents?.status?.state === 'connected') for (const a of AGENTS) if (st.agents.summary?.agents?.[a.id]) ais.push({ id: a.id, name: a.name });
+  if (!ais.length) return null;
+  const win = cfg.enabled ? peakWindows(cfg, st.now - DAY, 8).find((w) => w.end > st.now) : null;
+  const sched = h('div', { class: 'list' }, ais.map((a) => {
+    const facts = a.id === 'claude' ? PEAK_FACTS.claude : null;
+    const hm = (t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    const local = facts && win ? `Weekdays ${hm(win.start)} to ${hm(win.end)} your time` : null;
+    const exempt = a.id === 'claude-code';
+    return h('div', { class: 'chat' },
+      h('div', { class: 'ct' }, h('span', { class: 'ctitle' }, h('span', { class: 't' }, a.name)),
+        h('span', { class: `cval${facts ? '' : ' muted'}` }, facts ? (cfg.enabled ? local : 'Tracking off') : exempt ? 'Exempt on Pro and Max' : 'None published')),
+      facts ? h('div', { class: 'csub' }, `${cfg.start} to ${cfg.end} ${cfg.timeZone.replace(/_/g, ' ')} time. ${facts.effect}`) : null,
+      facts ? h('div', { class: 'csub' }, 'Sources: ', facts.sources.map((s2, i) => [i ? ', ' : '', h('a', { href: s2.url, target: '_blank', rel: 'noopener noreferrer' }, s2.label)])) : null);
+  }));
+
+  const u = peakUsage(st, 7);
+  const rows = [];
+  const pctOf = (a, b) => (a + b ? Math.round((a / (a + b)) * 100) : null);
+  if (u?.claude) {
+    const c = u.claude;
+    const avg = (b) => (b.n ? b.sum / b.n : null);
+    const both = c.peak.n >= 3 && c.off.n >= 3;
+    rows.push(h('div', { class: 'chat' },
+      h('div', { class: 'ct' }, h('span', { class: 'ctitle' }, h('span', { class: 't' }, 'Claude session use')),
+        h('span', { class: 'cval num' }, c.peak.sum + c.off.sum > 0 ? `${pctOf(c.peak.sum, c.off.sum)}% in peak hours` : 'No replies measured')),
+      h('div', { class: 'csub' }, c.peak.n + c.off.n
+        ? `${c.peak.n} ${c.peak.n === 1 ? 'reply' : 'replies'} in peak hours used ${pts(c.peak.sum)}% of a session in total; ${c.off.n} outside them used ${pts(c.off.sum)}%.${both ? ` On average a reply used ${pts(avg(c.peak))}% of a session in peak hours and ${pts(avg(c.off))}% outside them.` : ' Averages per reply appear once there are at least 3 replies on each side.'} Measured from claude.ai\'s own usage figures before and after each reply.`
+        : 'Measured from claude.ai\'s own usage figures before and after each reply. Nothing measured yet.')));
+  }
+  if (u) {
+    rows.push(h('div', { class: 'chat' },
+      h('div', { class: 'ct' }, h('span', { class: 'ctitle' }, h('span', { class: 't' }, 'Chat tokens')),
+        h('span', { class: 'cval num' }, u.chats.peak + u.chats.off ? `${pctOf(u.chats.peak, u.chats.off)}% in peak hours` : 'None yet')),
+      h('div', { class: 'csub' }, `${tokens(u.chats.peak, mode)} in peak hours, ${tokens(u.chats.off, mode)} outside them, across every AI you turned on.`)));
+    if (u.agents) rows.push(h('div', { class: 'chat' },
+      h('div', { class: 'ct' }, h('span', { class: 'ctitle' }, h('span', { class: 't' }, 'Coding agent tokens')),
+        h('span', { class: 'cval num' }, u.agents.peak + u.agents.off ? `${pctOf(u.agents.peak, u.agents.off)}% in peak hours` : 'None yet')),
+      h('div', { class: 'csub' }, `${tokens(u.agents.peak, mode)} in peak hours, ${tokens(u.agents.off, mode)} outside them. Claude Code on Pro and Max is exempt from the peak-hours reduction.`)));
+  }
+  return panel('d-peak', 'Peak hours', h('span', { class: 'muted' }, 'Your use: last 7 days'), [
+    h('div', { class: 'peakgrid' },
+      h('div', {}, h('h3', { class: 'sub' }, 'Published schedules'), sched),
+      h('div', {}, h('h3', { class: 'sub' }, 'Your use in Claude\'s peak hours'), cfg.enabled ? h('div', { class: 'list' }, rows) : h('p', { class: 'muted' }, 'Peak-hours tracking is off in settings.'))),
+    h('p', { class: 'muted small' }, 'Only Anthropic has published peak hours. OpenAI, Google, xAI and the others have not, so TokenPulse shows none for them rather than guessing. Every number here comes from readings on your device.')], 'wide');
+}
+
 // ---------- achievements ----------
 
 function badgesPanel(st) {
@@ -410,6 +462,7 @@ function render() {
     dailyPanel(st),
     chatsPanel(st), badgesPanel(st),
     agentsPanels(st),
+    peakPanel(st),
     historyPanel(st));
   firstPaint = false;
 }

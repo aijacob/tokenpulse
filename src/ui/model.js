@@ -255,6 +255,45 @@ export function heaviestChats(st, range, limit = 6) {
 
 // ---------- peak ----------
 
+// How much of your use fell inside Claude's peak hours, from real readings only: chat tokens counted
+// on the page, coding agent tokens from their logs, and Claude session changes measured around replies.
+export function peakUsage(st, days = 7) {
+  const cfg = st.settings.peak;
+  if (!cfg.enabled) return null;
+  const since = st.now - days * DAY;
+  const fromDay = dayKey(since);
+  const at = (hk) => new Date(`${hk.slice(0, 13)}:30:00`).getTime();
+  const chats = { peak: 0, off: 0 };
+  for (const [k, r] of Object.entries(st.hours || {})) {
+    const hk = k.split('|')[0];
+    if (hk.slice(0, 10) < fromDay) continue;
+    const t = at(hk);
+    if (!(t >= since)) continue;
+    chats[isPeak(t, cfg) ? 'peak' : 'off'] += (r.in || 0) + (r.out || 0);
+  }
+  let agents = null;
+  const ag = st.agents?.summary?.agents;
+  if (ag) {
+    agents = { peak: 0, off: 0 };
+    for (const a of Object.values(ag)) for (const [hk, r] of Object.entries(a.hours || {})) {
+      if (hk.slice(0, 10) < fromDay) continue;
+      const t = at(hk);
+      if (!(t >= since)) continue;
+      agents[isPeak(t, cfg) ? 'peak' : 'off'] += (r[0] || 0) + (r[1] || 0);
+    }
+  }
+  let claude = null;
+  if (st.enabled.includes('claude')) {
+    claude = { peak: { sum: 0, n: 0 }, off: { sum: 0, n: 0 } };
+    for (const t of st.claude?.turns || []) {
+      if (!(t.t >= since) || !Number.isFinite(t.session) || t.session <= 0 || t.conv === '__elsewhere') continue;
+      const b = claude[isPeak(t.t, cfg) ? 'peak' : 'off'];
+      b.sum += t.session; b.n += 1;
+    }
+  }
+  return { days, chats, agents, claude };
+}
+
 export function peakInfo(st) {
   if (!st.enabled.includes('claude') || !st.settings.peak.enabled) return null;
   const sess = findLimit(st.claude?.usage, 'session');

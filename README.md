@@ -75,10 +75,11 @@ Chat tokens are counted on your device with OpenAI's o200k tokenizer from the te
 
 - **Pace on everything.** Ahead of pace means you'll run out before the reset, behind pace means room to spare. The same goes for daily and weekly token budgets you set, measured against your active hours.
 - **Forecasts.** From your recent burn rate: "at this rate you hit the limit around 8:30 PM, 2 h before it resets."
-- **Claude peak hours.** On weekdays from 05:00 to 11:00 Pacific time a Claude session drains faster. TokenPulse shows when they're on, shades them on every chart and warns you before they start. The schedule is editable.
+- **Peak hours, sourced.** Anthropic is the only AI maker that has published peak hours: on weekdays from 05:00 to 11:00 Pacific time, Claude's 5-hour session limit runs out faster on Free, Pro and Max chat (Claude Code on Pro and Max is exempt). TokenPulse shows the schedule in your time with its sources, says "none published" for every other AI rather than guessing, shades peak hours on every chart and warns you before they start.
+- **Your own use in peak hours.** How much of your measured Claude session use, chat tokens and coding agent tokens fell inside peak hours over the last week, and how much a reply cost in peak hours compared with outside them.
 - **Plan detection.** Your Claude plan (Free, Pro, Max, Team, Enterprise) and Codex plan beside their limits.
 - **The cost of each Claude reply.** Usage is read just before and after a reply, and the difference appears on the page.
-- **How full the chat is.** The pill shows each conversation's tokens as a share of the app's context, and turns amber near the end.
+- **Tokens at the top of each chat.** The full count for the conversation, split between you and the AI, with the number of messages. Exact on ChatGPT, marked "~" where the AI's tokenizer isn't public.
 
 ### See your usage
 
@@ -98,7 +99,7 @@ Chat tokens are counted on your device with OpenAI's o200k tokenizer from the te
 
 - **Light and charcoal dark themes**, or follow the system, switchable from the popup and dashboard headers.
 - **On the page, your way.** A slim bar inside the message box shows each limit, its pace and a countdown to its reset (the weekly one on hover), or choose a floating pill you can drag anywhere. Both take the site's own colours and font and follow it between light and dark.
-- **A usage section in the left panel** on Claude and ChatGPT lists every limit, including per-model weekly ones, with countdowns. Click its heading to fold it down to a single row.
+- **A usage section in the left panel** on Claude and ChatGPT lists every limit, including per-model weekly ones, with countdowns. Click its heading to fold it down to a single row; its options button switches between the message box, the pill and off without leaving the page.
 - **Customise almost everything:** accent, density, number format, panel sections and their order, what the pill and badge show, budgets, active hours, thresholds, the peak schedule and history length.
 - **Privacy mode** hides chat titles and project names while you share your screen.
 - **Export and backup.** Tokens as CSV, everything as JSON, and your settings as a file to load in another browser.

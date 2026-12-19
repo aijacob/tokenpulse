@@ -60,18 +60,17 @@ export async function loadOrgs(force = false) {
 }
 
 // The plan name, from the capabilities and rate limit tier claude.ai lists for an organization.
+// Only values claude.ai is known to send are named; anything else shows no plan rather than a guess.
+// Max 20x was renamed Ultra (support.claude.com/en/articles/17728952).
 function planOf(o) {
   const caps = Array.isArray(o.capabilities) ? o.capabilities.map(String) : [];
   const tier = typeof o.rate_limit_tier === 'string' ? o.rate_limit_tier : '';
-  if (caps.includes('claude_ultra') || /ultra/.test(tier)) return 'Ultra';
-  if (caps.includes('claude_max') || /max/.test(tier)) {
-    const x = tier.match(/max_(\d+)x/);
-    return x ? `Max ${x[1]}x` : 'Max';
+  if (caps.includes('claude_max')) {
+    if (/max_20x/.test(tier)) return 'Ultra';
+    if (/max_5x/.test(tier)) return 'Max 5x';
+    return 'Max';
   }
-  if (caps.includes('enterprise') || /enterprise/.test(tier)) return 'Enterprise';
-  if (caps.includes('raven') || /team|raven/.test(tier)) return 'Team';
-  if (caps.includes('claude_pro') || /pro/.test(tier)) return 'Pro';
-  if (caps.includes('chat')) return 'Free';
+  if (caps.includes('claude_pro')) return 'Pro';
   return null;
 }
 

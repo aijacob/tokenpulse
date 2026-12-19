@@ -39,6 +39,7 @@ const FROM_PAGE = {
   'tp:pill-pos': { x: num(0, 20000), y: num(0, 20000) },
   'tp:open': { what: oneOf('dashboard', 'settings') },
   'tp:side-collapse': { collapsed: bool },
+  'tp:prefs': { placement: opt(oneOf('composer', 'floating')), show: opt(bool), topMeter: opt(bool) },
 };
 
 // Messages TokenPulse's own pages may send. They carry no web content.
