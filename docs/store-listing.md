@@ -67,7 +67,11 @@ TokenPulse shows how much of your AI chat and coding assistant usage limits you 
 
 ## Data use (Chrome privacy practices)
 
-- Data categories: none checked. Nothing leaves the person's device. On the device, TokenPulse keeps usage figures, token counts and chat titles from the AI sites the person turns on (Chrome's "Website content" category, if a reviewer asks). It never handles personally identifiable, health, financial, authentication, personal communications or location data.
+- Data categories: **Website content**, **Personal communications** and **Web history**. Chrome asks for disclosure even when data is only handled on the device (developer.chrome.com/docs/webstore/program-policies/user-data-faq), and nothing here leaves it:
+  - Website content: reads the text of AI chats on the page (and, on claude.ai, the open chat from claude.ai's own API) to count tokens, in memory, never stored.
+  - Personal communications: the chat messages and the draft being typed are counted, copied or moved to another AI only when the person clicks.
+  - Web history: keeps the titles and ids of the AI chats it counted, with when they were used, for the heaviest-chats list. Retention is set by the person (60 days by default).
+  - Not handled: personally identifiable, health, financial, authentication, location or user activity data.
 - Certifications: data is not sold to third parties; not used or transferred for purposes unrelated to the single purpose; not used or transferred to determine creditworthiness or for lending.
 
 ## Notes for reviewers

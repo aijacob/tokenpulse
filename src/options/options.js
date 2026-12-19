@@ -109,7 +109,7 @@ function agentsSection() {
   const status = ag.status?.state;
   const id = chrome.runtime.id;
   // Ids the companion already trusts: GitHub install, Edge Add-ons, Opera add-ons, and Firefox.
-  const KNOWN_IDS = ['dihlnjgcppnbkmbhdhcbnneidlmdihae', 'lkagoedebhhngphdhlhcfbmfajbkpfap', 'flgaohkjlbcfapledljnfmccbjegfbka', 'tokenpulse@oldport.ae'];
+  const KNOWN_IDS = ['dihlnjgcppnbkmbhdhcbnneidlmdihae', 'mbbiehiphkomdoponnegoibdjfjkbfpm', 'lkagoedebhhngphdhlhcfbmfajbkpfap', 'flgaohkjlbcfapledljnfmccbjegfbka', 'tokenpulse@oldport.ae'];
   const cmd = `node companion/install.mjs${KNOWN_IDS.includes(id) ? '' : ` --extension-id ${id}`}`;
   const STATUS = {
     connected: ['on', `Connected to companion ${ag.status?.version || ''}`.trim()],
