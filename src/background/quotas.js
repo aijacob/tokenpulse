@@ -96,19 +96,27 @@ function time(v, now) {
   return Number.isFinite(t) ? t : null;
 }
 
+// ChatGPT's feature names, as its conversation/init response lists them (December 2026), in the
+// words its own interface uses. Unknown names are shown as they come, with spaces.
+const FEATURES = {
+  reason: 'Thinking', image_gen: 'Images', file_upload: 'File uploads', paste_text_to_file: 'Long pastes',
+  deep_research: 'Deep research', agent: 'Agent', canvas: 'Canvas', voice: 'Voice', video_gen: 'Videos',
+};
+export const featureName = (name) => FEATURES[name] || name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
 export function parseChatGPT(data, now = Date.now()) {
   const out = [];
   for (const b of Array.isArray(data?.blocked_features) ? data.blocked_features : []) {
     const name = clean(b?.name || b?.feature_name || b?.feature);
-    if (name) out.push({ label: name.replace(/_/g, ' '), state: 'blocked', limit: n(b.limit), resetsAt: time(b.resets_after ?? b.reset_after, now) });
+    if (name) out.push({ key: name, label: featureName(name), state: 'blocked', limit: n(b.limit), resetsAt: time(b.resets_after ?? b.reset_after, now) });
   }
   for (const m of Array.isArray(data?.model_limits) ? data.model_limits : []) {
     const name = clean(m?.model_slug || m?.slug || m?.model);
-    if (name) out.push({ label: name, state: 'blocked', limit: n(m.limit), resetsAt: time(m.resets_after ?? m.reset_after, now) });
+    if (name) out.push({ key: name, label: name, state: 'blocked', limit: n(m.limit), resetsAt: time(m.resets_after ?? m.reset_after, now) });
   }
   for (const p of Array.isArray(data?.limits_progress) ? data.limits_progress : []) {
     const name = clean(p?.feature_name || p?.name);
-    if (name) out.push({ label: name.replace(/_/g, ' '), state: 'progress', remaining: n(p.remaining), resetsAt: time(p.reset_after ?? p.resets_after, now) });
+    if (name) out.push({ key: name, label: featureName(name), state: 'progress', remaining: n(p.remaining), resetsAt: time(p.reset_after ?? p.resets_after, now) });
   }
   return out;
 }

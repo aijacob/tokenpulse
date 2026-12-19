@@ -489,7 +489,7 @@ function render() {
   if (!state) return;
   applyLook(state.settings);
   const st = { ...state, now: Date.now() };
-  const lead = limitGroups(st).flatMap((g) => g.rows).sort((a, b) => (b.percent - (b.elapsed ?? 50)) - (a.percent - (a.elapsed ?? 50)))[0];
+  const lead = limitGroups(st).flatMap((g) => g.rows).filter((r) => Number.isFinite(r.percent)).sort((a, b) => (b.percent - (b.elapsed ?? 50)) - (a.percent - (a.elapsed ?? 50)))[0];
   mount($('#logo'), beatingLogo(26, lead?.pace));
   mount($('#main'),
     summary(st),

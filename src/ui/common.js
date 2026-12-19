@@ -136,9 +136,10 @@ export function logo(size = 22) {
 // One limit as a labelled bar with its pace tick and a meta line.
 // m: { name, value, percent, elapsed, level, resetText, pace, note }
 export function meterRow(m) {
-  const bar = h('div', { class: `bar ${m.level || 'ok'}` },
+  // A count with no known total (ChatGPT's features) has no bar.
+  const bar = m.percent == null ? null : h('div', { class: `bar ${m.level || 'ok'}` },
     h('div', { class: 'fill', style: { width: `${Math.min(100, Math.max(0, m.percent || 0))}%` } }));
-  if (Number.isFinite(m.elapsed)) {
+  if (bar && Number.isFinite(m.elapsed)) {
     bar.append(h('div', { class: 'tick', style: { left: `${m.elapsed}%` }, title: `Even pace: ${Math.round(m.elapsed)}% of the window has passed` }));
   }
   const pace = m.pace && PACE_TEXT[m.pace] && m.pace !== 'unknown'

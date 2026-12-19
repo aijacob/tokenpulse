@@ -237,7 +237,7 @@ function ringList(st) {
       }
     } else if (g.provider === 'codex') {
       const main = g.rows.filter((x) => x.key === 'codex-primary' || x.key === 'codex-secondary');
-      for (const r of main) out.push({ id: r.key, name: r.key === 'codex-primary' ? 'Codex 5 hours' : 'Codex week', percent: r.percent, elapsed: r.elapsed, pace: r.pace, reset: r.resetText, color: RING_COLORS[r.key] });
+      for (const r of main) out.push({ id: r.key, name: `Codex ${r.name.replace(/ limit$/i, '').toLowerCase()}`, percent: r.percent, elapsed: r.elapsed, pace: r.pace, reset: r.resetText, color: RING_COLORS[r.key] });
     } else if (g.provider === 'grok' && g.rows[0]) {
       const r = g.rows[0];
       out.push({ id: 'grok', name: 'Grok queries', percent: r.percent, elapsed: r.elapsed, pace: r.pace, reset: r.resetText, color: RING_COLORS.grok });
