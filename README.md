@@ -37,7 +37,7 @@
 <table>
   <tr>
     <td width="50%" valign="top"><img src="docs/panel.png" alt="The popup in dark and light themes"><br><sub>The popup, also in Chrome's side panel. Your limits as activity rings, with the notch on each ring at an even pace.</sub></td>
-    <td width="50%" valign="top"><img src="docs/pill.png" alt="The pill on claude.ai"><br><sub>The pill on each AI site, in the site's own colours. Click it for details, drag it anywhere.</sub><br><br><img src="docs/agents.png" alt="Coding agents in the dashboard"><br><sub>Claude Code, Codex and Gemini CLI, with what the same work would cost at API prices.</sub></td>
+    <td width="50%" valign="top"><img src="docs/pill.png" alt="The floating pill on an AI site"><br><sub>On each AI site, as a bar in the message box or this floating pill, in the site's own colours.</sub><br><br><img src="docs/agents.png" alt="Coding agents in the dashboard"><br><sub>Claude Code, Codex and Gemini CLI, with what the same work would cost at API prices.</sub></td>
   </tr>
 </table>
 
@@ -97,7 +97,8 @@ Chat tokens are counted on your device with OpenAI's o200k tokenizer from the te
 ### Make it yours
 
 - **Light and charcoal dark themes**, or follow the system, switchable from the popup and dashboard headers.
-- **A pill that blends in.** It takes each AI site's own colours and font, and follows the site between light and dark.
+- **On the page, your way.** A slim bar inside the message box shows each limit, its pace and a countdown to its reset (the weekly one on hover), or choose a floating pill you can drag anywhere. Both take the site's own colours and font and follow it between light and dark.
+- **A usage section in the left panel** on Claude and ChatGPT lists every limit, including per-model weekly ones, with countdowns. Click its heading to fold it down to a single row.
 - **Customise almost everything:** accent, density, number format, panel sections and their order, what the pill and badge show, budgets, active hours, thresholds, the peak schedule and history length.
 - **Privacy mode** hides chat titles and project names while you share your screen.
 - **Export and backup.** Tokens as CSV, everything as JSON, and your settings as a file to load in another browser.

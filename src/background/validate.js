@@ -37,6 +37,8 @@ const FROM_PAGE = {
   'chatgpt:codex': { data: obj },
   'tp:reading': { found: num(0, 100000), onChat: bool },
   'tp:pill-pos': { x: num(0, 20000), y: num(0, 20000) },
+  'tp:open': { what: oneOf('dashboard', 'settings') },
+  'tp:side-collapse': { collapsed: bool },
 };
 
 // Messages TokenPulse's own pages may send. They carry no web content.

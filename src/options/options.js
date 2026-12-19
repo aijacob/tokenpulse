@@ -186,22 +186,25 @@ function panelSection() {
 function pillSection() {
   const P = S.pill;
   const items = [
-    ['limits', 'Limits, with the pace mark'], ['pace', 'Ahead of pace, on track or behind pace'], ['chat', 'Tokens in this chat'],
+    ['limits', 'Limits, with the pace mark'], ['resets', 'Time until each limit resets (the weekly one on hover)'], ['pace', 'Ahead of pace, on track or behind pace'], ['chat', 'Tokens in this chat'],
     ['context', 'How full this chat is, as a share of the app\'s conversation length'],
-    ['today', 'Tokens today across all AIs'], ['peak', 'Claude peak hours'], ['lastReply', 'Cost of the last Claude reply'],
+    ['today', 'Tokens in your AI chats today (hidden while zero)'], ['peak', 'Claude peak hours'], ['lastReply', 'Cost of the last Claude reply'],
   ];
   const opacityOut = h('span', { class: 'muted num' }, `${P.opacity}%`);
   return h('section', { id: 'pill' },
-    h('h2', {}, 'Pill on the page'),
-    h('p', { class: 'lead' }, 'A small bar on each AI site. Drag it anywhere; click it for details.'),
-    check('Show the pill', P.show, (v) => { P.show = v; save(); }),
+    h('h2', {}, 'On the page'),
+    h('p', { class: 'lead' }, 'Your limits on each AI site: as a bar inside the message box, or as a pill you can drag anywhere and click for details.'),
+    check('Show TokenPulse on AI sites', P.show, (v) => { P.show = v; save(); }),
+    field('Where', select([['composer', 'In the message box'], ['floating', 'Floating pill']], P.placement, (v) => { P.placement = v; save(); }),
+      'If a site\'s message box can\'t be found, the floating pill shows instead.'),
+    check('Add a usage section to the left panel (Claude and ChatGPT)', P.sidebar, (v) => { P.sidebar = v; save(); }),
     field('Colours', select([['site', 'Match each AI site'], ['app', 'Use TokenPulse\'s light or dark theme']], P.look, (v) => { P.look = v; save(); }),
       'Matching the site uses its own background, text colour and font, and follows it when you switch the site between light and dark.'),
     field('Size', select([['regular', 'Regular'], ['small', 'Small']], P.size, (v) => { P.size = v; save(); })),
     field('Opacity', h('div', { class: 'inline' }, h('input', { type: 'range', min: 40, max: 100, step: 5, value: P.opacity, 'aria-label': 'Pill opacity', oninput: (e) => { P.opacity = +e.target.value; opacityOut.textContent = `${P.opacity}%`; save(); } }), opacityOut)),
-    h('h3', {}, 'Show in the pill'),
+    h('h3', {}, 'Show'),
     items.map(([k, label]) => check(label, P.items[k], (v) => { P.items[k] = v; save(); })),
-    h('h3', {}, 'Hide the pill on'),
+    h('h3', {}, 'Hide on'),
     h('div', { class: 'chips' }, PROVIDERS.map((p) => h('label', { class: 'chip' },
       h('input', { type: 'checkbox', checked: P.hideOn.includes(p.id) || null, onchange: (e) => { P.hideOn = e.target.checked ? [...P.hideOn, p.id] : P.hideOn.filter((x) => x !== p.id); save(); } }), p.name))),
     h('div', { class: 'buttons' }, h('button', { class: 'btn', onclick: () => { P.pos = null; save(true); } }, 'Move the pill back to its corner')));
