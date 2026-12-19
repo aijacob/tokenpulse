@@ -100,6 +100,10 @@ It fails if the manifest asks for more than it needs, if any source writes HTML 
 
 Works in Chrome, Edge, Brave, Arc and other Chromium browsers, version 116 or later.
 
+## Releasing
+
+Raise the version in `manifest.json` and merge to `main`. A GitHub Actions workflow builds the packages, creates the GitHub release, and submits the new version to the Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons. One-time setup and the first Chrome listing are in [docs/publishing.md](docs/publishing.md).
+
 ## How it works
 
 ```
@@ -131,6 +135,8 @@ vendor/o200k.js   gpt-tokenizer 4.1.2, o200k_base, bundled (MIT)
 fonts/            Archivo variable (SIL OFL 1.1)
 companion/        native messaging host for Claude Code, Codex and Gemini CLI, and its installer
 scripts/audit.mjs security self-audit
+scripts/pack.mjs  builds the store, unpacked, Firefox and companion zips
+scripts/publish.mjs submits a package to the Chrome Web Store or Edge Add-ons (used by the release workflow)
 tests/            end-to-end test against mocked sites, fake agent logs and a stand-in Codex
 ```
 

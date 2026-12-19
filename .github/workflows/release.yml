@@ -1,0 +1,156 @@
+name: Release and publish
+
+# Every push to main with a new version in manifest.json builds the packages, creates the
+# GitHub release v<version> with them, and submits the new version to the Chrome Web Store,
+# Microsoft Edge Add-ons and Firefox Add-ons. A push without a new version does nothing here.
+# Stores without their secrets are skipped; see docs/publishing.md.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      republish:
+        description: Submit the current version to the stores again, even if its release already exists
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Version
+        id: v
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            if [ "${{ inputs.republish }}" = "true" ]; then echo "publish=true" >> "$GITHUB_OUTPUT"; else echo "publish=false" >> "$GITHUB_OUTPUT"; fi
+            echo "v$version is already released."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Self-audit
+        if: steps.v.outputs.publish == 'true'
+        run: node scripts/audit.mjs
+      - name: Build packages
+        if: steps.v.outputs.publish == 'true'
+        run: |
+          node scripts/pack.mjs
+          git archive --format=zip --prefix="tokenpulse-${{ steps.v.outputs.version }}-source/" -o "dist/tokenpulse-${{ steps.v.outputs.version }}-source.zip" HEAD
+          ls -l dist
+      - name: Create the GitHub release
+        if: steps.v.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${{ steps.v.outputs.version }}"
+          gh release create "v$v" --target "$GITHUB_SHA" --title "TokenPulse $v" --generate-notes \
+            "dist/tokenpulse-$v.zip#Chrome, Edge and Opera stores" \
+            "dist/tokenpulse-$v-unpacked.zip#Load unpacked, with the companion" \
+            "dist/tokenpulse-$v-firefox.zip#Firefox" \
+            "dist/tokenpulse-companion.zip#Companion for coding agents"
+      - uses: actions/upload-artifact@v4
+        if: steps.v.outputs.publish == 'true'
+        with:
+          name: packages
+          path: dist/*.zip
+          retention-days: 30
+
+  chrome:
+    needs: release
+    if: needs.release.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+      - name: Submit to the Chrome Web Store
+        env:
+          CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_ITEM_ID: ${{ secrets.CWS_ITEM_ID }}
+        run: node scripts/publish.mjs chrome "dist/tokenpulse-${{ needs.release.outputs.version }}.zip"
+
+  edge:
+    needs: release
+    if: needs.release.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+      - name: Submit to Microsoft Edge Add-ons
+        env:
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+        run: node scripts/publish.mjs edge "dist/tokenpulse-${{ needs.release.outputs.version }}.zip"
+
+  firefox:
+    needs: release
+    if: needs.release.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+      - name: Submit to Firefox Add-ons
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
+            echo "::notice title=firefox::Firefox Add-ons secrets are not set, so this store was skipped. See docs/publishing.md."
+            exit 0
+          fi
+          v="${{ needs.release.outputs.version }}"
+          mkdir -p ff && unzip -q "dist/tokenpulse-$v-firefox.zip" -d ff
+          npx --yes web-ext@10.10.0 sign --source-dir ff --artifacts-dir signed --channel listed \
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" \
+            --upload-source-code "dist/tokenpulse-$v-source.zip" --approval-timeout 0
+
+  opera:
+    needs: release
+    if: needs.release.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Opera
+        run: |
+          v="${{ needs.release.outputs.version }}"
+          echo "::notice title=opera::Opera add-ons has no publishing API. Upload tokenpulse-$v.zip from the release at addons.opera.com/developer."
