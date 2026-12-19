@@ -380,7 +380,7 @@ function agentsSection(st) {
     h('div', { class: 'total' }, h('span', { class: 'big num' }, tokens(v.total, mode)), h('span', { class: 'muted' }, 'tokens in and out')),
     v.cache ? h('p', { class: 'budget muted' }, `Plus ${tokens(v.cache, mode)} read from cache, which costs far less`) : null,
     st.settings.cost.show && v.cost !== null ? h('p', { class: 'worth' },
-      h('span', {}, 'Worth about '), h('strong', { class: 'num' }, dollars(v.cost)), h('span', { class: 'muted' }, ' at API prices')) : null,
+      h('span', {}, 'Worth about '), h('strong', { class: 'num' }, dollars(v.cost, st.settings.cost.currency)), h('span', { class: 'muted' }, ' at API prices')) : null,
     h('div', { class: 'list' }, rows.length ? rows : h('p', { class: 'muted' }, 'No Claude Code, Codex or Gemini CLI logs found on this computer.')),
     proj.length ? h('p', { class: 'idle muted' }, `Busiest projects, last ${v.days} days: ${proj.map((p) => `${p.name} (${tokens(p.total, mode)})`).join(', ')}`) : null);
 }

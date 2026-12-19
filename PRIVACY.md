@@ -1,6 +1,6 @@
 # Privacy policy for TokenPulse: AI Token Monitoring & Analytics
 
-Last updated: 18 December 2026
+Last updated: 19 December 2026
 
 ## What TokenPulse stores
 
@@ -18,6 +18,10 @@ History is kept for 60 days by default. You can change that from 2 weeks to a ye
 ## What TokenPulse never stores
 
 The text of your messages or the AI's replies, your code, files, passwords, cookies or sign-in tokens.
+
+## What TokenPulse reads to count tokens
+
+To count tokens, TokenPulse reads the text of the open chat and of the message you are typing, counts it in memory and drops it. On claude.ai it can also read claude.ai's own copy of the open chat (including tool results, pasted text, image sizes and the chat's project instructions and knowledge), using your existing sign-in, so it can show everything Claude reads each turn. That text is also counted and dropped; only the totals are kept in memory while the chat is open. You can turn this off in settings under "On the page". The Copy and Download buttons put the chat's text on your clipboard or in a file only when you click them.
 
 ## What TokenPulse sends
 

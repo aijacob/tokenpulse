@@ -121,7 +121,7 @@ function summary(st) {
         p ? fig(p.active ? 'Claude peak hours until' : 'Next Claude peak hours', p.active ? clock(p.end, st.now) : p.next ? clock(p.next.start, st.now) : 'None',
           p.active ? 'Sessions drain faster now' : p.next ? `In ${duration(p.next.start - st.now)}` : '') : null,
         st.settings.cost.show && av?.connected && av.cost !== null
-          ? fig('Coding agents at API prices', dollars(av.cost), `last ${range} days`)
+          ? fig('Coding agents at API prices', dollars(av.cost, st.settings.cost.currency), `last ${range} days`)
           : fig('Achievements', `${earned}`, 'earned this week'))));
 }
 
@@ -265,14 +265,14 @@ function agentsPanels(st) {
   const sumBy = Object.fromEntries(v.rows.map((r) => [`agent:${r.id}`, r.total]));
   const showCost = st.settings.cost.show;
   const costLine = showCost && v.cost !== null
-    ? h('p', { class: 'worth' }, 'At API list prices this would cost about ', h('strong', { class: 'num' }, dollars(v.cost)),
+    ? h('p', { class: 'worth' }, 'At API list prices this would cost about ', h('strong', { class: 'num' }, dollars(v.cost, st.settings.cost.currency)),
       ` over the last ${v.span} days${v.unpriced.length ? `, not counting ${v.unpriced.length === 1 ? v.unpriced[0] : `${v.unpriced.length} models`} without a price` : ''}. Your plan does not charge this.`)
     : showCost && v.unpriced.length ? h('p', { class: 'worth muted' }, `No API price known for ${v.unpriced.slice(0, 3).join(', ')}. Add one in settings to see a cost.`) : null;
   const modelRows = v.models.filter((m) => m.in + m.out + m.cacheRead > 0).slice(0, 10).map((m) => h('tr', {},
     h('td', {}, h('span', { class: 'pname' }, dot(`var(--p-${m.color})`), m.name), h('div', { class: 'state' }, m.agent)),
     h('td', { class: 'num' }, tokens(m.in, mode)), h('td', { class: 'num' }, tokens(m.out, mode)),
     h('td', { class: 'num' }, tokens(m.cacheRead, mode)), h('td', { class: 'num' }, tokens(m.cacheWrite, mode)), h('td', { class: 'num' }, String(m.msgs)),
-    showCost ? h('td', { class: 'num' }, dollars(m.cost)) : null));
+    showCost ? h('td', { class: 'num' }, dollars(m.cost, st.settings.cost.currency)) : null));
   const projects = st.settings.privacy ? [] : v.projects.slice(0, 8);
   const pmax = Math.max(1, ...projects.map((p) => p.total));
   return [

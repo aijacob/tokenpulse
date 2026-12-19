@@ -36,6 +36,9 @@
       ['GET', /^\/api\/organizations$/],
       ['GET', /^\/api\/organizations\/[0-9a-f-]{36}\/usage\?pace=1$/],
       ['GET', /^\/api\/organizations\/[0-9a-f-]{36}\/prepaid\/credits$/],
+      ['GET', /^\/api\/organizations\/[0-9a-f-]{36}\/chat_conversations\/[0-9a-f-]{36}\?tree=True&rendering_mode=messages&render_all_tools=true$/],
+      ['GET', /^\/api\/organizations\/[0-9a-f-]{36}\/projects\/[0-9a-f-]{36}$/],
+      ['GET', /^\/api\/organizations\/[0-9a-f-]{36}\/projects\/[0-9a-f-]{36}\/docs$/],
     ],
     grok: [['POST', /^\/rest\/rate-limits$/]],
   };
@@ -87,6 +90,7 @@
     if (provider === 'claude' && (d.type === 'turn-start' || d.type === 'turn-end')) {
       const conv = typeof d.conversationId === 'string' && UUID.test(d.conversationId) ? d.conversationId : chatId();
       send({ type: `hr:${d.type}`, orgId: claudeOrg(), conversationId: conv, title: title(), visible: document.visibilityState === 'visible' });
+      if (d.type === 'turn-end') scheduleFull(3000);
     } else if (provider === 'grok' && d.type === 'grok-limits' && MODEL.test(d.model || '') && d.data && typeof d.data === 'object') {
       send({ type: 'grok:limits', model: d.model, kind: MODEL.test(d.kind || '') ? d.kind : null, data: clampObj(d.data) });
     } else if (provider === 'chatgpt' && d.type === 'chatgpt-init' && d.data && typeof d.data === 'object') {
@@ -108,7 +112,7 @@
       .then((r) => { if (r?.state) pill.update(r.state); });
     presence('hr:hello');
     setInterval(() => { if (document.visibilityState === 'visible') presence('hr:tick'); }, 60000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') presence('hr:tick'); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { presence('hr:tick'); scheduleFull(1500); } });
   }
 
   // ---------- counting messages ----------
@@ -139,6 +143,8 @@
     chat = next;
     if (!continuing) { fresh = true; firstKnown = null; }
     lastContext = -1;
+    pill.fullContext(null);
+    scheduleFull(1500);
   }
 
   function scan() {
@@ -181,6 +187,7 @@
       }
     });
     if (markHistory) fresh = false;
+    if (draftShown && !composerText()) { draftShown = false; pill.draft(0); }
 
     if (found !== reported) {
       reported = found;
@@ -205,18 +212,64 @@
       if (total !== lastContext && chat) {
         lastContext = total;
         send({ type: 'tok:context', chatId: chat, title: title(), tokens: total, messages: n });
+        scheduleFull(4000);
       }
     }, 800);
   }
 
+  // ---------- everything Claude reads each turn (claude.ai) ----------
+  // The service worker reads claude.ai's own copy of the open chat (files, tool results, images,
+  // project knowledge), counts it and sends back only the totals.
+
+  let fullTimer = null, fullBusy = false;
+  function scheduleFull(ms = 1500) {
+    if (provider !== 'claude') return;
+    clearTimeout(fullTimer);
+    fullTimer = setTimeout(async () => {
+      const id = chatId();
+      if (!id || !UUID.test(id) || document.visibilityState !== 'visible') return;
+      if (fullBusy) { scheduleFull(2000); return; }
+      fullBusy = true;
+      const r = await send({ type: 'hr:context', orgId: claudeOrg(), conversationId: id });
+      fullBusy = false;
+      if (chatId() === id) pill.fullContext(r?.context ? { ...r.context, chat: id } : null);
+    }, ms);
+  }
+
+  // ---------- the message being typed ----------
+  // Counted like a finished message: the text goes to the service worker once, nothing is kept.
+
+  let draftTimer = null, draftSeq = 0, draftShown = false;
+  function composerText() {
+    const i = adapter.composerInput?.();
+    if (!i) return '';
+    return String(i.tagName === 'TEXTAREA' ? i.value : i.innerText || '').trim();
+  }
+  function scheduleDraft() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(async () => {
+      const seq = ++draftSeq;
+      const t = composerText().slice(0, 400000);
+      if (!t || pill.wants('draft') === false) { draftShown = false; pill.draft(0); return; }
+      const r = await send({ type: 'tok:draft', text: t });
+      if (seq === draftSeq && Number.isFinite(r?.tokens)) { draftShown = r.tokens > 0; pill.draft(r.tokens); }
+    }, 450);
+  }
+  document.addEventListener('input', (e) => {
+    const i = adapter.composerInput?.();
+    if (i && e.target instanceof Node && (i === e.target || i.contains(e.target))) scheduleDraft();
+  }, true);
+
   setInterval(scan, 1200);
   scan();
+  scheduleFull(2000);
 
   // ---------- the pill ----------
 
   const pill = (() => {
     let root, box, state = null, chatTotal = 0, chatParts = null, expanded = false, dismissed = false, quickOpen = false;
     let costText = '', costUntil = 0;
+    let fullCtx = null, draftN = 0, topNote = '', topNoteTimer = null;
 
     const css = `
       :host { all: initial; }
@@ -608,7 +661,7 @@
       .flag { padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 500; }
       .flag.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 15%, transparent); }
       .flag.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 15%, transparent); }
-      .card { width: min(520px, 90vw); box-sizing: border-box; padding: 14px 16px; border-radius: 14px; display: grid; gap: 14px;
+      .card { width: min(520px, 90vw); max-height: calc(100vh - 64px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 14px 16px; border-radius: 14px; display: grid; gap: 14px;
               background: var(--chip-bg, Canvas); box-shadow: 0 0 0 1px var(--track), 0 16px 40px -16px rgba(0, 0, 0, .55); }
       .sec .h { font-weight: 600; margin-bottom: 6px; }
       .kv { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; }
@@ -617,9 +670,15 @@
       p.warn.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
       p.warn.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
       .fine { margin: 0; font-size: 11.5px; line-height: 1.45; }
+      .kv.total { font-weight: 600; }
+      .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+      .act { height: 28px; padding: 0 10px; font-size: 12px; color: currentColor; border-radius: 8px; box-shadow: 0 0 0 1px var(--track); }
+      .act:hover { background: var(--hover); }
+      .tnote { margin: 0; font-size: 11.5px; color: var(--accent); }
       @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
     `;
     const docks = { bar: null, side: null };
+    const outside = new WeakMap(); // message box -> the bar sits below it rather than inside
 
     function dockHost(tag) {
       const host = document.createElement(tag);
@@ -726,6 +785,13 @@
       }
       if (items.peak !== false && state.peak?.active) wrap.append(el('span', 'grp peak', `Peak hours until ${clock(state.peak.end)}`));
       if (costText && Date.now() < costUntil) wrap.append(el('span', 'grp muted', costText));
+      if (items.draft !== false && draftN > 0) {
+        const g = el('span', 'grp');
+        const F = liveFull();
+        g.title = F ? `Your message, estimated. With it, Claude reads about ${full(F.total + draftN)} tokens on the next turn.` : 'Your message, estimated with the o200k tokenizer.';
+        g.append(el('span', 'muted', 'Draft'), el('span', 'num', `${EXACT ? '' : '~'}${short(draftN)}`));
+        wrap.append(g);
+      }
       return wrap;
     }
 
@@ -780,7 +846,7 @@
     const ago2 = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
     function placeTop() {
       const P = state?.pill || {};
-      const want = state && P.topMeter !== false && adapter.onChat() && chatTotal > 0 && !(P.hideOn || []).includes(provider);
+      const want = state && P.topMeter !== false && adapter.onChat() && (chatTotal > 0 || liveFull()) && !(P.hideOn || []).includes(provider);
       if (!want) { if (top?.host.isConnected) top.host.remove(); return; }
       if (!top) {
         top = dockHost('tokenpulse-top');
@@ -797,36 +863,141 @@
       wrap.replaceChildren(topContent());
     }
 
+    // The full count for the open Claude chat, once the service worker has read it.
+    const liveFull = () => (fullCtx && fullCtx.chat === chatId() ? fullCtx : null);
+    const winLabel = (n) => (n >= 1e6 ? `${n / 1e6}M` : `${Math.round(n / 1000)}K`);
+    function money(n, cur) {
+      if (!Number.isFinite(n)) return '';
+      const code = cur?.code && cur.code !== 'USD' ? cur.code : 'USD';
+      const v = code === 'USD' ? n : n * (cur.rate || 1);
+      const f = (x, d) => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: code, minimumFractionDigits: d, maximumFractionDigits: d }).format(x); } catch { return `$${x.toFixed(d)}`; } };
+      if (v > 0 && v < 0.01) return `<${f(0.01, 2)}`;
+      return v < 100 ? f(v, 2) : f(Math.round(v), 0);
+    }
+    function note(text) {
+      topNote = text;
+      clearTimeout(topNoteTimer);
+      topNoteTimer = setTimeout(() => { topNote = ''; placeTop(); }, 6000);
+      placeTop();
+    }
+
+    // ---------- export and hand-off ----------
+
+    function transcript() {
+      let list;
+      try { list = adapter.messages(); } catch { list = []; }
+      const t = title();
+      const out = [`# ${t || `${AI_NAME} chat`}`, '', `Exported from ${location.host} on ${new Date().toLocaleString()} with TokenPulse.`, ''];
+      for (const m of list) {
+        const txt = String(adapter.text(m.node, true) || '').trim();
+        if (txt) out.push(`## ${m.role === 'user' ? 'You' : AI_NAME}`, '', txt, '');
+      }
+      return out.join('\n');
+    }
+    const fileName = () => `${(title() || `${AI_NAME} chat`).replace(/[^\p{L}\p{N} _.-]+/gu, '').trim().slice(0, 60) || 'chat'}.md`;
+    function copy(text, done) {
+      navigator.clipboard.writeText(text).then(() => note(done), () => note('Could not copy. Click the page first, then try again.'));
+    }
+    function download() {
+      const url = URL.createObjectURL(new Blob([transcript()], { type: 'text/markdown;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = fileName(); a.rel = 'noopener';
+      top.wrap.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      note('Downloaded as Markdown.');
+    }
+    const HANDOFF = 'Write a hand-off note so I can continue this in a new chat. Include the goal, the decisions made so far, where things stand now, open questions, next steps, and any code, names or numbers I will need. Keep it short and self-contained.';
+    // Puts the hand-off request in the message box without sending it, only when the box is empty.
+    function askHandoff() {
+      const i = adapter.composerInput?.();
+      if (!i) { note('Could not find the message box.'); return; }
+      if (composerText()) { note('Your message box has text in it. Clear it first.'); return; }
+      i.focus();
+      let ok = false;
+      if (i.tagName === 'TEXTAREA') {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(i, HANDOFF);
+        i.dispatchEvent(new Event('input', { bubbles: true }));
+        ok = true;
+      } else {
+        getSelection()?.selectAllChildren(i);
+        ok = document.execCommand('insertText', false, HANDOFF);
+      }
+      note(ok ? 'Added to your message box. Send it, then use "New chat from last reply".' : 'Could not type into the message box.');
+    }
+    const NEW_CHAT = { claude: '/new', gemini: '/app', mistral: '/chat' };
+    function handoff() {
+      let list;
+      try { list = adapter.messages(); } catch { list = []; }
+      const last = [...list].reverse().find((m) => m.role !== 'user');
+      const txt = last ? String(adapter.text(last.node, true) || '').trim() : '';
+      if (!txt) { note(`No ${AI_NAME} reply to carry over yet.`); return; }
+      navigator.clipboard.writeText(`Continuing from an earlier chat. Here is where we left off:\n\n${txt}`).then(() => {
+        window.open(`${location.origin}${NEW_CHAT[provider] || '/'}`, '_blank', 'noopener');
+        note('Copied. Paste it into the new chat that just opened.');
+      }, () => note('Could not copy. Click the page first, then try again.'));
+    }
+
     function topContent() {
       const x = EXACT ? '' : '~';
       const c = chatParts || { mine: 0, theirs: chatTotal, messages: 0, replies: 0, reread: 0, biggest: 0, lastReply: 0 };
+      const F = liveFull();
+      const items = state.pill?.items || {};
+      const shown = F ? F.total : chatTotal;
       const at = state.longChatAt;
-      const level = at && chatTotal >= at * 2 ? 'danger' : at && chatTotal >= at ? 'warn' : 'ok';
+      let level = at && shown >= at * 2 ? 'danger' : at && shown >= at ? 'warn' : 'ok';
+      if (F?.percent >= 90) level = 'danger';
+      else if (F?.percent >= 75 && level === 'ok') level = 'warn';
       const ses = state.session;
+      const left2 = items.replies !== false ? ses?.repliesLeft : null;
       const box = el('div', `topbox ${level}${topOpen ? ' open' : ''}`);
 
       const chip = el('button', 'chip');
       chip.type = 'button';
       chip.setAttribute('aria-expanded', String(topOpen));
       chip.title = topOpen ? 'Hide details' : 'Show details for this chat and your session';
-      chip.append(mark(), el('span', 'big num', `${x}${full(chatTotal)}`), el('span', 'muted', 'tokens in this chat'));
-      if (c.reread > 0) chip.append(el('span', 'sep'), el('span', 'muted', 're-read'), el('span', 'num', `${x}${full(c.reread)}`));
+      chip.append(mark(), el('span', 'big num', `${F || !EXACT ? '~' : ''}${full(shown)}`), el('span', 'muted', F ? 'tokens Claude reads' : shown === 1 ? 'token in this chat' : 'tokens in this chat'));
+      if (F?.window) chip.append(el('span', 'sep'), el('span', `num pct ${F.percent >= 90 ? 'danger' : F.percent >= 75 ? 'warn' : 'ok'}`, `${F.percent < 1 ? '<1' : Math.round(F.percent)}%`), el('span', 'muted', `of ${winLabel(F.window)}`));
+      else if (c.reread > 0) chip.append(el('span', 'sep'), el('span', 'muted', 're-read'), el('span', 'num', `${x}${full(c.reread)}`));
+      if (items.draft !== false && draftN > 0) chip.append(el('span', 'sep'), el('span', 'muted', 'draft'), el('span', 'num', `+${x}${full(draftN)}`));
       if (ses) chip.append(el('span', 'sep'), el('span', 'muted', 'Session'), el('span', `num pct ${ses.percent >= 90 ? 'danger' : ses.percent >= 75 ? 'warn' : 'ok'}`, `${Math.round(ses.percent)}%`), ses.resetsAt ? el('span', 'muted num', `${left(ses.resetsAt)} left`) : '');
-      if (level !== 'ok') chip.append(el('span', `flag ${level}`, level === 'danger' ? 'Very long chat' : 'Long chat'));
+      if (left2) chip.append(el('span', 'muted num', `~${left2.n} ${left2.n === 1 ? 'reply' : 'replies'}`));
+      if (level !== 'ok') chip.append(el('span', `flag ${level}`, F?.percent >= 75 ? 'Context filling up' : level === 'danger' ? 'Very long chat' : 'Long chat'));
       chip.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); topOpen = !topOpen; placeTop(); });
       box.append(chip);
       if (!topOpen) return box;
 
       const card = el('div', 'card');
-      const kv = (k, v, note) => { const row = el('div', 'kv'); row.append(el('span', 'muted', k), el('span', 'num', v)); if (note) row.title = note; return row; };
-      const sec = (title, ...kids) => { const s2 = el('div', 'sec'); s2.append(el('div', 'h', title), ...kids.filter(Boolean)); return s2; };
+      const kv = (k, v, tip, cls) => { const row = el('div', `kv${cls ? ` ${cls}` : ''}`); row.append(el('span', 'muted', k), el('span', 'num', v)); if (tip) row.title = tip; return row; };
+      const sec = (head, ...kids) => { const s2 = el('div', 'sec'); s2.append(el('div', 'h', head), ...kids.filter(Boolean)); return s2; };
+      const t = (n) => `~${full(n)}`;
 
       if (level !== 'ok') {
         const w = el('p', `warn ${level}`);
-        w.textContent = `This chat is ${x}${full(chatTotal)} tokens. Every reply makes ${AI_NAME} read all of it again, so each message now costs more of your limit than at the start. Starting a new chat with a short summary of where you are goes much further.`;
+        w.textContent = F?.percent >= 75
+          ? `This chat fills ${Math.round(F.percent)}% of the ${F.model || 'model'} context window (${winLabel(F.window)} tokens). Near the limit, claude.ai summarizes earlier messages on paid plans with code execution on, and details from early in the chat can be lost. A new chat that starts from a hand-off note keeps them.`
+          : `${F ? 'Claude reads' : 'This chat is'} ${x}${full(shown)} tokens${F ? ' on every reply' : ''}. Every reply makes ${AI_NAME} read all of it again, so each message now costs more of your limit than at the start. A new chat that starts from a short hand-off note goes much further.`;
         card.append(w);
       }
-      card.append(sec('This chat',
+      if (F) {
+        const P2 = F.parts;
+        const proj = F.project ? `Project${F.project.name && !state.privacy ? ` "${F.project.name}"` : ''}${F.project.docs ? `, ${F.project.docs} ${F.project.docs === 1 ? 'file' : 'files'}` : ''}` : null;
+        const rows = [
+          kv('Your messages', t(P2.you)),
+          kv('Claude\'s replies', t(P2.claude)),
+          P2.thinking ? kv('Earlier thinking', t(P2.thinking), `${F.model || 'This model'} keeps the thinking from earlier replies in context.`) : null,
+          F.toolCalls || P2.tools ? kv(`Tool calls and results (${F.toolCalls})`, t(P2.tools), 'Web searches, file reads, connectors and code runs, with what they returned.') : null,
+          F.attachments ? kv(`Pasted text and files (${F.attachments})`, t(P2.attachments)) : null,
+          F.images ? kv(`Images (${F.images})`, t(P2.images), 'Sized the way Claude\'s vision docs describe: about one token per 28 by 28 pixels, after resizing.') : null,
+          proj ? kv(proj, t(P2.project), 'Project instructions and knowledge files go with every message in the project.') : null,
+          kv('Each turn reads', t(F.total), null, 'total'),
+          draftN > 0 && items.draft !== false ? kv('Next turn with your draft', t(F.total + draftN)) : null,
+          F.window ? kv('Context window', `${F.percent < 1 ? '<1' : Math.round(F.percent)}% of ${winLabel(F.window)}${F.model ? ` (${F.model})` : ''}`, 'claude.ai\'s context window for this model, from support.claude.com.') : F.model ? kv('Model', F.model) : null,
+          F.showCost && F.api ? kv('Next turn at API prices', `${money(F.api.fresh, F.currency)}, ${money(F.api.cached, F.currency)} if cached`, `The whole context as input at the API list price for ${F.model || 'this model'}${F.api.custom ? ' (your own price)' : ''}. Your plan does not charge this.`) : null,
+        ];
+        card.append(sec('What Claude reads each turn', ...rows,
+          F.uncountedFiles ? el('p', 'fine muted', `${F.uncountedFiles} uploaded ${F.uncountedFiles === 1 ? 'file is' : 'files are'} not counted, because claude.ai does not show ${F.uncountedFiles === 1 ? 'its' : 'their'} text.`) : null));
+      }
+      card.append(sec(F ? 'On the page' : 'This chat',
         kv('Total on the page', `${x}${full(chatTotal)}`),
         kv('You', `${x}${full(c.mine)}`),
         kv(AI_NAME, `${x}${full(c.theirs)}`),
@@ -834,20 +1005,33 @@
         c.biggest ? kv('Biggest message', `${x}${full(c.biggest)}`) : null,
         c.lastReply ? kv('Last reply', `${x}${full(c.lastReply)}`) : null,
         kv('Re-read so far', `${x}${full(c.reread)}`, `Each reply makes ${AI_NAME} read the whole conversation before it again. This adds up the conversation's length at every reply.`),
-        kv('Next reply re-reads', `${x}${full(chatTotal)}`)));
+        F ? null : kv('Next reply re-reads', `${x}${full(chatTotal + (items.draft !== false ? draftN : 0))}`)));
       if (ses) {
         const rows = [kv('Used', `${Math.round(ses.percent)}%`)];
         if (ses.resetsAt) rows.push(kv('Resets', `${clock(ses.resetsAt)} (${left(ses.resetsAt)})`));
+        if (left2) rows.push(kv('Replies left', `about ${left2.n}`, `If your next replies cost what your last ${left2.from} measured replies this session did: about ${left2.avg}% of the session each.`));
         if (Number.isFinite(ses.ratePerHour) && ses.ratePerHour > 0) rows.push(kv('Recent pace', `${Math.round(ses.ratePerHour * 10) / 10}% an hour`));
         rows.push(kv('Forecast', ses.fullAt ? `full around ${clock(ses.fullAt)}, before it resets` : Number.isFinite(ses.ratePerHour) ? 'lasts until it resets' : 'needs a few more readings'));
         if (ses.lastReply) rows.push(kv('Last measured reply', `${Math.round(ses.lastReply.session * 10) / 10}% of the session, ${ago2(ses.lastReply.at)}`));
-        if (ses.tokens !== null) rows.push(kv('Claude chats this session', `~${full(ses.tokens)} tokens`, `Counted on the page since about ${clock(ses.since)}, across your Claude chats.`));
+        if (ses.tokens > 0) rows.push(kv('Claude chats this session', `~${full(ses.tokens)} tokens`, `Counted on the page since about ${clock(ses.since)}, across your Claude chats.`));
         card.append(sec('Claude session (5 hours)', ...rows));
       }
       if (state.today?.all > 0) card.append(sec('Today', kv('All your AI chats', `${full(state.today.all)} tokens`)));
-      card.append(el('p', 'fine muted', EXACT
-        ? 'Counted with the tokenizer ChatGPT uses, from the text on the page. Files, images, web results and hidden reasoning are not on the page, so they are not counted.'
-        : `~ means estimated with OpenAI's o200k tokenizer, since ${AI_NAME}'s is not public. Files, images, web results and hidden reasoning are not on the page, so they are not counted.${ses ? ' Session figures come from claude.ai itself.' : ''}`));
+
+      const acts = el('div', 'acts');
+      const act = (label, fn, tip) => { const b = el('button', 'act', label); b.type = 'button'; if (tip) b.title = tip; b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }); return b; };
+      acts.append(
+        act('Copy as Markdown', () => copy(transcript(), 'Copied this chat as Markdown.'), 'The messages on the page, with headings for you and the AI.'),
+        act('Download .md', download),
+        act('Ask for a hand-off note', askHandoff, 'Puts a request for a short summary in your message box. Nothing is sent until you send it.'),
+        act('New chat from last reply', handoff, 'Copies the last reply and opens a new chat, so a long conversation can carry on from a short note.'));
+      card.append(sec('Take it with you', acts, topNote ? el('p', 'tnote', topNote) : null));
+
+      card.append(el('p', 'fine muted', F
+        ? `~ means estimated with OpenAI's o200k tokenizer, since Claude's is not public. The count comes from claude.ai's own copy of this chat, read with your sign-in and dropped after counting. Claude's system prompt and tool definitions are not visible, so the real number is somewhat higher. Session figures come from claude.ai itself.`
+        : EXACT
+          ? 'Counted with the tokenizer ChatGPT uses, from the text on the page. Files, images, web results and hidden reasoning are not on the page, so they are not counted.'
+          : `~ means estimated with OpenAI's o200k tokenizer, since ${AI_NAME}'s is not public. Files, images, web results and hidden reasoning are not on the page, so they are not counted.${ses ? ' Session figures come from claude.ai itself.' : ''}`));
       box.append(card);
       return box;
     }
@@ -914,9 +1098,17 @@
       if (box2) {
         if (!docks.bar) docks.bar = dockHost('tokenpulse-bar');
         const { host, wrap } = docks.bar;
-        // A one-line, pill-shaped box (ChatGPT) gets the bar just below it; a taller box (Claude) holds it inside.
-        const cs = getComputedStyle(box2);
-        const inline = cs.display.includes('flex') && !cs.flexDirection.startsWith('column') && box2.getBoundingClientRect().height < 80;
+        // A pill-shaped box (ChatGPT) gets the bar just below it; a taller box (Claude) holds it inside.
+        // The choice is kept per box, so a box that grows while you type never makes the bar jump.
+        let inline = outside.get(box2);
+        if (inline === undefined) {
+          const cs = getComputedStyle(box2);
+          const own = host.parentElement === box2 ? host.getBoundingClientRect().height : 0;
+          const h0 = box2.getBoundingClientRect().height - own;
+          const radius = parseFloat(cs.borderTopLeftRadius) || 0;
+          inline = provider === 'chatgpt' || radius >= h0 * 0.35 || (cs.display.includes('flex') && !cs.flexDirection.startsWith('column') && h0 < 80);
+          outside.set(box2, inline);
+        }
         const placed = inline ? host.previousElementSibling === box2 : host.parentElement === box2 && host === box2.lastElementChild;
         if (!placed) {
           host.style.cssText = inline
@@ -1009,6 +1201,19 @@
       render();
     }
 
+    function setFull(data) {
+      const before = fullCtx ? `${fullCtx.chat}|${fullCtx.total}|${fullCtx.at}` : '';
+      fullCtx = data && Number.isFinite(data.total) ? data : null;
+      if ((fullCtx ? `${fullCtx.chat}|${fullCtx.total}|${fullCtx.at}` : '') !== before && state) render();
+    }
+    function setDraft(n) {
+      const next = Number.isFinite(n) && n > 0 ? n : 0;
+      if (next === draftN) return;
+      draftN = next;
+      if (state) render();
+    }
+    const wants = (item) => state?.pill?.items?.[item];
+
     function chatTokens(n, parts) {
       chatTotal = n;
       chatParts = parts || null;
@@ -1027,6 +1232,6 @@
 
     setInterval(() => render(), 60000);
     addEventListener('resize', () => render());
-    return { update, chatTokens, replyCost };
+    return { update, chatTokens, replyCost, fullContext: setFull, draft: setDraft, wants };
   })();
 })();

@@ -9,6 +9,10 @@ export const ALLOWED = {
     { method: 'GET', path: new RegExp('^/api/organizations$') },
     { method: 'GET', path: new RegExp(`^/api/organizations/${UUID}/usage\\?pace=1$`) },
     { method: 'GET', path: new RegExp(`^/api/organizations/${UUID}/prepaid/credits$`) },
+    // The open chat and its project, to count what Claude reads each turn (counted, never stored).
+    { method: 'GET', path: new RegExp(`^/api/organizations/${UUID}/chat_conversations/${UUID}\\?tree=True&rendering_mode=messages&render_all_tools=true$`) },
+    { method: 'GET', path: new RegExp(`^/api/organizations/${UUID}/projects/${UUID}$`) },
+    { method: 'GET', path: new RegExp(`^/api/organizations/${UUID}/projects/${UUID}/docs$`) },
   ],
   grok: [
     { method: 'POST', path: /^\/rest\/rate-limits$/ },

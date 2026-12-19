@@ -23,7 +23,10 @@ TokenPulse shows the real usage limits that Claude, ChatGPT, Grok and Codex repo
 On every AI site
 • A slim bar in the message box with each limit, its pace and a countdown to its reset, or a floating pill you can drag anywhere. Both take the site's own colours and follow it between light and dark.
 • A usage section in Claude's and ChatGPT's left panel with every limit, including per-model weekly ones. Fold it to one row, or switch between the bar, the pill and off from its options.
-• A token meter at the top of each chat: the chat's size, how much the AI has re-read so far, and, on Claude, your 5-hour session with its pace and forecast. It flags long chats and can notify you when one passes the size you choose.
+• A token meter at the top of each chat: the chat's size, how much the AI has re-read so far, and, on Claude, your 5-hour session with its pace, forecast and replies left. It flags long chats and can notify you when one passes the size you choose.
+• On Claude, everything Claude reads each turn, not just the text on the page: files, images, tool results, earlier thinking and project knowledge, against the model's context window, with a warning at 75%.
+• A draft counter in the message box, and what the next turn would cost at API prices.
+• Copy or download any chat as Markdown, and hand off a long chat to a new one from a short summary.
 
 Pace and forecasts
 • Ahead of pace means you'll run out before the reset; behind pace means room to spare.
@@ -42,7 +45,7 @@ A full dashboard with tokens per day, your busiest hours, heaviest chats, a brea
 Private by design
 • No account, server, analytics or tracking. Nothing is sent to the developer or anyone else.
 • Each AI site is off until you turn it on, and Chrome asks you to allow it.
-• It never stores your messages, replies, code, cookies or sign-in tokens, only numbers.
+• It never stores your messages, replies, code, cookies or sign-in tokens, only numbers. Text is counted in memory and dropped.
 • Free and open source under the MIT licence: https://github.com/aijacob/tokenpulse
 
 TokenPulse is an independent project by Old Port Solutions and is not affiliated with Anthropic, OpenAI, Google, xAI or any other AI company.
@@ -58,7 +61,7 @@ TokenPulse shows how much of your AI chat and coding assistant usage limits you 
 - **scripting:** Registers TokenPulse's content scripts only on the AI sites the person turns on, so it has no access to any site until they allow it, and removes them when the site is turned off.
 - **sidePanel:** Lets the person keep the TokenPulse panel open in Chrome's side panel.
 - **nativeMessaging (optional):** Requested only if the person connects coding agents. It talks to TokenPulse's own companion program on their computer, which reads Claude Code, Codex and Gemini CLI usage logs and returns token counts. The companion opens no network connections.
-- **Host permissions (optional, one per site):** claude.ai, chatgpt.com, chat.openai.com, gemini.google.com, grok.com, perplexity.ai, chat.deepseek.com, chat.mistral.ai and copilot.microsoft.com are requested one at a time when the person turns that AI on. TokenPulse reads the usage limits the site reports for the signed-in account and counts tokens in the chat on the page. status.claude.com and status.openai.com are requested only if the person turns on service status, to read the public status summary.
+- **Host permissions (optional, one per site):** claude.ai, chatgpt.com, chat.openai.com, gemini.google.com, grok.com, perplexity.ai, chat.deepseek.com, chat.mistral.ai and copilot.microsoft.com are requested one at a time when the person turns that AI on. TokenPulse reads the usage limits the site reports for the signed-in account and counts tokens in the chat on the page. On claude.ai it can also read the open chat from claude.ai's own API (with the person's existing sign-in) to count files, tool results and project knowledge; the text is counted in memory and never stored. status.claude.com and status.openai.com are requested only if the person turns on service status, to read the public status summary.
 - **Remote code:** No. All code is in the package. Nothing is downloaded or evaluated at runtime.
 
 ## Data use (Chrome privacy practices)

@@ -46,7 +46,8 @@ const chatgpt = `<!doctype html><html><head><title>Old Port launch plan - ChatGP
 body { margin: 0; background: #000; color: #ECECEC; font-family: system-ui, sans-serif; font-size: 14px; display: flex; height: 100vh; }
 aside { width: 300px; background: #0d0d0d; height: 100vh; padding: 8px; box-sizing: border-box; }
 main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 30px; }
-.composer { width: 760px; height: 52px; border-radius: 26px; background: #1b1b1b; box-shadow: rgba(255,255,255,.2) 0 0 0 1px; display: flex; align-items: center; padding: 0 16px; box-sizing: border-box; }
+.composer { width: 760px; border-radius: 39px; background: #1b1b1b; box-shadow: rgba(255,255,255,.2) 0 0 1px 0; display: flex; flex-direction: column; box-sizing: border-box; }
+.grid { display: grid; grid-template-columns: 36px 1fr 170px; align-items: center; height: 52px; padding: 0 16px; }
 .pm { flex: 1; outline: none; }
 </style></head><body>
 <aside><nav aria-label="Chat history"><div class="menu"><div><button style="all:unset;display:block;padding:8px 10px">New chat</button></div>${cgLink('/images', 'Images')}<div><button style="all:unset;display:block;padding:8px 10px">Library</button></div><div><button style="all:unset;display:block;padding:8px 10px">More</button></div></div>
@@ -54,7 +55,7 @@ main { flex: 1; display: flex; flex-direction: column; align-items: center; just
 <main><div style="width:760px;flex:1;padding-top:80px">
 <div data-user-message-bubble="true"><div class="whitespace-pre-wrap">Write three LinkedIn posts for the Old Port Solutions launch.</div></div>
 <div data-response-body="c23f82d7"><p>${'Old Port Solutions helps brands across the UAE with strategy, design and media. '.repeat(10)}</p></div></div>
-<div class="composer"><div class="ProseMirror pm" contenteditable="true" role="textbox" aria-label="Ask ChatGPT"></div><span>Think</span></div></main></body></html>`;
+<div class="composer"><div class="grid"><span>+</span><div class="ProseMirror pm" contenteditable="true" role="textbox" aria-label="Ask ChatGPT"></div><span>Think</span></div></div></main></body></html>`;
 
 (async () => {
   const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'tpd-')), {
@@ -154,6 +155,7 @@ main { flex: 1; display: flex; flex-direction: column; align-items: center; just
   await g.waitForTimeout(6000);
   const gstate = await g.evaluate(() => ({
     barAfterComposer: document.querySelector('.composer')?.nextElementSibling?.tagName === 'TOKENPULSE-BAR',
+    composerHeight: Math.round(document.querySelector('.composer').getBoundingClientRect().height),
     sideAfterMenu: document.querySelector('tokenpulse-side')?.previousElementSibling?.className === 'menu',
     top: !!document.querySelector('tokenpulse-top'),
   }));

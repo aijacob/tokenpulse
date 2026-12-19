@@ -191,6 +191,7 @@ function pillSection() {
   const items = [
     ['limits', 'Limits, with the pace mark'], ['resets', 'Time until each limit resets (the weekly one on hover)'], ['pace', 'Ahead of pace, on track or behind pace'], ['chat', 'Tokens in this chat'],
     ['today', 'Tokens in your AI chats today (hidden while zero)'], ['peak', 'Claude peak hours'], ['lastReply', 'Cost of the last Claude reply'],
+    ['draft', 'Tokens in the message you are typing'], ['replies', 'Claude replies left in the session, at your recent pace'],
   ];
   const opacityOut = h('span', { class: 'muted num' }, `${P.opacity}%`);
   return h('section', { id: 'pill' },
@@ -201,6 +202,8 @@ function pillSection() {
       'If a site\'s message box can\'t be found, the floating pill shows instead.'),
     check('Add a usage section to the left panel (Claude and ChatGPT)', P.sidebar, (v) => { P.sidebar = v; save(); }),
     check('Show this chat\'s token count at the top of the page', P.topMeter, (v) => { P.topMeter = v; save(); }),
+    check('On claude.ai, count everything Claude reads each turn', P.fullContext, (v) => { P.fullContext = v; save(); }),
+    h('p', { class: 'small muted' }, 'Adds files, pasted text, images, tool results, earlier thinking and project knowledge to the count, read from claude.ai\'s own copy of the open chat with your sign-in. The text is counted in memory and dropped; only the totals are shown. Claude\'s own system prompt and tool definitions are not visible, so they are never counted.'),
     field('Colours', select([['site', 'Match each AI site'], ['app', 'Use TokenPulse\'s light or dark theme']], P.look, (v) => { P.look = v; save(); }),
       'Matching the site uses its own background, text colour and font, and follows it when you switch the site between light and dark.'),
     field('Size', select([['regular', 'Regular'], ['small', 'Small']], P.size, (v) => { P.size = v; save(); })),
@@ -336,7 +339,12 @@ function costSection() {
   return h('section', { id: 'cost' },
     h('h2', {}, 'API prices'),
     h('p', { class: 'lead' }, `TokenPulse can show what your coding agent usage would cost at each maker's API list price, as a way to see what your plan is worth and which models cost most. Your subscription does not charge this. Built-in prices were checked on ${PRICES_CHECKED}.`),
-    check('Show the API-equivalent cost of coding agents', C.show, (v) => { C.show = v; save(); }),
+    check('Show API-equivalent costs (coding agents and the next Claude chat turn)', C.show, (v) => { C.show = v; save(); }),
+    field('Currency', h('div', { class: 'inline' },
+      h('input', { type: 'text', value: C.currency.code, maxlength: 3, size: 4, placeholder: 'USD', 'aria-label': 'Currency code', oninput: (e) => { C.currency.code = e.target.value.trim().toUpperCase(); save(); } }),
+      h('span', { class: 'muted' }, '1 USD ='),
+      h('input', { type: 'number', min: 0, step: 0.0001, value: C.currency.rate, 'aria-label': 'Rate for one US dollar', oninput: (e) => { C.currency.rate = +e.target.value || 1; save(); } })),
+      'A three-letter code such as AED, EUR or GBP, and the rate you want to use. TokenPulse never looks rates up, so update it yourself when it moves.'),
     missing.length ? h('p', { class: 'sstate warn' }, `No price yet for ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? ` and ${missing.length - 4} more` : ''}. Add one below.`) : null,
     h('h3', {}, 'Your own prices'),
     h('p', { class: 'small muted' }, 'In US dollars per million tokens. They win over the built-in table, so you can fix a price that changed or add a model.'),
@@ -371,7 +379,7 @@ function dataSection() {
   return h('section', { id: 'data' },
     h('h2', {}, 'Data and security'),
     field('Keep history for', select([[14, '2 weeks'], [30, '30 days'], [60, '60 days'], [90, '90 days'], [180, '6 months'], [365, 'A year']], S.retentionDays, (v) => { S.retentionDays = +v; save(); })),
-    field('Check usage every', select([[1, 'Minute'], [2, '2 minutes'], [5, '5 minutes'], [10, '10 minutes'], [15, '15 minutes'], [30, '30 minutes']], S.pollMinutes, (v) => { S.pollMinutes = +v; save(); }),
+    field('Check usage every', select([[1, 'Minute'], [2, '2 minutes'], [5, '5 minutes'], [10, '10 minutes'], [15, '15 minutes'], [30, '30 minutes'], [60, 'Hour']], S.pollMinutes, (v) => { S.pollMinutes = +v; save(); }),
       'Claude and Grok are also checked after every reply while their tab is open.'),
     h('div', { class: 'buttons' },
       h('button', { class: 'btn', onclick: async () => {
@@ -415,7 +423,7 @@ function dataSection() {
     h('ul', { class: 'facts' },
       h('li', {}, 'No access to any site until you turn it on. It never asks for all websites, your tabs, cookies or browsing history.'),
       h('li', {}, 'It talks only to the AI sites you turned on, and to two public status pages if you turn service status on. No servers, analytics, trackers or third-party code.'),
-      h('li', {}, 'Message text is counted in memory and dropped. Only token counts are stored, with a keyed hash so the same message is not counted twice.'),
+      h('li', {}, 'Message text, your draft and, on claude.ai, the chat\'s files and tool results are counted in memory and dropped. Only token counts are stored, with a keyed hash so the same message is not counted twice.'),
       h('li', {}, 'Your history lives in storage that web pages and other extensions cannot reach, and it never leaves this browser.'),
       h('li', {}, 'It never reads sign-in tokens or passwords, and does not run in Incognito windows.'),
       h('li', {}, 'The companion for coding agents reads only their usage logs, opens no network connections, and can be started by TokenPulse alone.'),

@@ -47,11 +47,12 @@ export const DEFAULT_SETTINGS = {
     show: true,
     size: 'regular',          // regular | small
     opacity: 100,             // 40 to 100
-    items: { limits: true, resets: true, pace: true, chat: true, context: true, today: true, peak: true, lastReply: true },
+    items: { limits: true, resets: true, pace: true, chat: true, context: true, today: true, peak: true, lastReply: true, draft: true, replies: true },
     placement: 'composer',    // composer: a bar in the message box | floating: the draggable pill
     sidebar: true,            // a usage section in the site's left panel (Claude and ChatGPT)
     sideCollapsed: false,     // that section folded down to its heading
     topMeter: true,           // this chat's token count at the top of the page
+    fullContext: true,        // on claude.ai, also count files, tool results and project knowledge Claude reads each turn
     look: 'site',             // site: match the AI site's own colours and font | app: TokenPulse's theme
     hideOn: [],               // provider ids where the pill stays hidden
     pos: null,
@@ -73,6 +74,7 @@ export const DEFAULT_SETTINGS = {
   cost: {
     show: true,               // API-equivalent cost of coding agent usage
     prices: [],               // [{ match, in, out, cacheRead, cacheWrite }] in USD per million tokens
+    currency: { code: 'USD', rate: 1 }, // show costs in another currency, at a rate you set (1 USD = rate)
   },
   peak: DEFAULT_PEAK,
   budgets: {
@@ -95,6 +97,15 @@ const clampInt = (v, min, max, d) => (Number.isFinite(+v) ? Math.min(max, Math.m
 const pick = (v, allowed, d) => (allowed.includes(v) ? v : d);
 const posInt = (v) => (v == null || v === '' ? null : Number.isFinite(+v) && +v > 0 ? Math.round(+v) : null);
 const timeStr = (v, d) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : d);
+
+function currencyOf(c) {
+  const code = typeof c?.code === 'string' ? c.code.trim().toUpperCase() : 'USD';
+  let ok = /^[A-Z]{3}$/.test(code);
+  if (ok) { try { new Intl.NumberFormat('en', { style: 'currency', currency: code }); } catch { ok = false; } }
+  if (!ok || code === 'USD') return { code: 'USD', rate: 1 };
+  const rate = Number(c?.rate);
+  return { code, rate: Number.isFinite(rate) && rate > 0 && rate < 1e6 ? Math.round(rate * 1e6) / 1e6 : 1 };
+}
 
 // Merge stored or incoming settings over the defaults, value by value, rejecting anything odd.
 export function normalize(input) {
@@ -134,6 +145,7 @@ export function normalize(input) {
   out.pill.sidebar = p.sidebar !== false;
   out.pill.sideCollapsed = p.sideCollapsed === true;
   out.pill.topMeter = p.topMeter !== false;
+  out.pill.fullContext = p.fullContext !== false;
   for (const k of Object.keys(d.pill.items)) out.pill.items[k] = p.items?.[k] !== false;
   out.pill.hideOn = Array.isArray(p.hideOn) ? p.hideOn.filter((x) => PROVIDER_IDS.includes(x)) : [];
   out.pill.pos = p.pos && Number.isFinite(p.pos.x) && Number.isFinite(p.pos.y)
@@ -165,6 +177,7 @@ export function normalize(input) {
       .filter((r) => r && typeof r.match === 'string' && /^[A-Za-z0-9._:\/-]{2,60}$/.test(r.match.trim()))
       .slice(0, 30)
       .map((r) => ({ match: r.match.trim(), in: money(r.in), out: money(r.out), cacheRead: money(r.cacheRead), cacheWrite: money(r.cacheWrite) })),
+    currency: currencyOf(i.cost?.currency),
   };
   out.notify.quiet = {
     on: n.quiet?.on === true,
