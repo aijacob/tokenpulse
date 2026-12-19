@@ -5,6 +5,7 @@ import { byId } from '../lib/providers.js';
 import { PACE_TEXT } from '../lib/pace.js';
 import {
   ask, applyLook, themeButton, tokens, pct, pts, clock, duration, ago, icon, logo, meterRow, seg, chatUrl, tip, hideTip, beatingLogo, rings,
+  peakLocal,
 } from './common.js';
 import {
   limitGroups, tokenSummary, heaviestChats, peakInfo, agentsView, hideName, pulseHours, comparisons, PROVIDER_NAMES,
@@ -422,7 +423,12 @@ function peakSection(st) {
   return h('section', { class: 'sec', 'aria-labelledby': 'h-peak' },
     h('div', { class: 'shead' }, h('h2', { id: 'h-peak' }, tr('Claude peak hours'))),
     h('p', { class: 'peakline' }, line),
-    h('p', { class: 'peaknote muted' }, tr('Weekdays $1 to $2 $3 time. A 5-hour session runs out faster then on Free, Pro and Max chat; weekly limits are not affected.', cfg.start, cfg.end, cfg.timeZone.replace(/_/g, ' '))),
+    (() => {
+      const L = peakLocal(cfg, st.now);
+      return [
+        h('p', { class: 'peaknote muted' }, L ? tr('In your time, $1: $2. A 5-hour session runs out faster then on Free, Pro and Max chat; weekly limits are not affected.', L.zone, L.text) : null),
+        L?.shift ? h('p', { class: 'peaknote muted' }, L.shift) : null];
+    })(),
     peakLine(st));
 }
 
