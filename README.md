@@ -93,6 +93,10 @@ It fails if the manifest asks for more than it needs, if any source writes HTML 
 
 ## Install
 
+**Microsoft Edge:** [TokenPulse on Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/lkagoedebhhngphdhlhcfbmfajbkpfap). The Chrome Web Store, Firefox and Opera listings are in review.
+
+From GitHub:
+
 1. Download the latest release zip and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and pick the folder that contains `manifest.json`.
