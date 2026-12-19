@@ -16,7 +16,10 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HOST = 'com.oldport.tokenpulse';
-const DEFAULT_IDS = ['dihlnjgcppnbkmbhdhcbnneidlmdihae']; // the id fixed by TokenPulse's manifest key
+// The id fixed by TokenPulse's manifest key (GitHub install), then the Edge Add-ons and Opera add-ons ids.
+// The Chrome Web Store id is passed with --extension-id until it is known.
+const DEFAULT_IDS = ['dihlnjgcppnbkmbhdhcbnneidlmdihae', 'lkagoedebhhngphdhlhcfbmfajbkpfap', 'flgaohkjlbcfapledljnfmccbjegfbka'];
+const FIREFOX_ID = 'tokenpulse@oldport.ae';
 const FILES = ['host.mjs', 'summary.mjs', 'readers.mjs', 'codex-limits.mjs'];
 const here = dirname(fileURLToPath(import.meta.url));
 const home = homedir();
@@ -58,6 +61,13 @@ function manifestDirs() {
   ].filter(([, d]) => existsSync(d)).map(([name, d]) => [name, join(d, 'NativeMessagingHosts')]);
 }
 
+// Firefox keeps native messaging hosts in its own places, with an extension id list instead of origins.
+function firefoxDir() {
+  if (process.platform === 'darwin') return join(home, 'Library', 'Application Support', 'Mozilla', 'NativeMessagingHosts');
+  return join(home, '.mozilla', 'native-messaging-hosts');
+}
+const FIREFOX_KEY = 'HKCU\\Software\\Mozilla\\NativeMessagingHosts';
+
 const WIN_KEYS = [
   ['Chrome', 'HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts'],
   ['Chromium', 'HKCU\\Software\\Chromium\\NativeMessagingHosts'],
@@ -88,6 +98,8 @@ function install() {
     type: 'stdio',
     allowed_origins: ids.map((id) => `chrome-extension://${id}/`),
   };
+  const { allowed_origins: _, ...rest } = manifest;
+  const firefox = { ...rest, allowed_extensions: [FIREFOX_ID] };
   const done = [];
   if (process.platform === 'win32') {
     const file = join(dir, `${HOST}.json`);
@@ -98,26 +110,38 @@ function install() {
         done.push(name);
       } catch { /* that browser's key could not be written */ }
     }
+    const ffFile = join(dir, `${HOST}.firefox.json`);
+    writeFileSync(ffFile, JSON.stringify(firefox, null, 2));
+    try {
+      execFileSync('reg', ['add', `${FIREFOX_KEY}\\${HOST}`, '/ve', '/t', 'REG_SZ', '/d', ffFile, '/f'], { stdio: 'ignore' });
+      done.push('Firefox');
+    } catch { /* Firefox's key could not be written */ }
   } else {
     for (const [name, d] of manifestDirs()) {
       mkdirSync(d, { recursive: true });
       writeFileSync(join(d, `${HOST}.json`), JSON.stringify(manifest, null, 2));
       done.push(name);
     }
+    if (existsSync(dirname(firefoxDir()))) {
+      mkdirSync(firefoxDir(), { recursive: true });
+      writeFileSync(join(firefoxDir(), `${HOST}.json`), JSON.stringify(firefox, null, 2));
+      done.push('Firefox');
+    }
   }
   console.log(`TokenPulse companion installed in ${dir}`);
   console.log(done.length ? `Registered for: ${done.join(', ')}` : 'No supported browser profile found. Open your browser once, then run this again.');
-  console.log(`Allowed extension ids: ${ids.join(', ')}`);
+  console.log(`Allowed extension ids: ${[...ids, FIREFOX_ID].join(', ')}`);
   console.log('Go back to TokenPulse settings and click "Check the connection".');
 }
 
 function remove() {
   if (process.platform === 'win32') {
-    for (const [, key] of WIN_KEYS) {
+    for (const [, key] of [...WIN_KEYS, ['Firefox', FIREFOX_KEY]]) {
       try { execFileSync('reg', ['delete', `${key}\\${HOST}`, '/f'], { stdio: 'ignore' }); } catch { /* not there */ }
     }
   } else {
     for (const [, d] of manifestDirs()) rmSync(join(d, `${HOST}.json`), { force: true });
+    rmSync(join(firefoxDir(), `${HOST}.json`), { force: true });
   }
   rmSync(appDir(), { recursive: true, force: true });
   console.log('TokenPulse companion removed.');
