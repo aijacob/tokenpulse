@@ -1,0 +1,124 @@
+// Quotas other AI sites report about themselves.
+//
+// Grok answers how many queries are left per model at grok.com/rest/rate-limits. TokenPulse
+// reads the answers grok.com fetches for itself, and asks again for the models you used recently.
+//
+// ChatGPT has no remaining-count endpoint. When you are close to or at a limit, its own
+// conversation/init response names the blocked feature or model and when it resets. TokenPulse
+// reads that response as the page receives it. It never touches ChatGPT's sign-in token.
+
+import * as db from './db.js';
+import { viaTab } from './net.js';
+import { fire, markFired } from './notify.js';
+
+const n = (v) => (Number.isFinite(+v) && v !== null && v !== '' ? +v : null);
+const clean = (v, max = 60) => (typeof v === 'string' ? v.replace(/[^\w .:+-]/g, '').slice(0, max) : null);
+
+export { grokModelName } from '../lib/grok-models.js';
+import { grokModelName } from '../lib/grok-models.js';
+
+function parseGrokEntry(o, now) {
+  if (!o || typeof o !== 'object') return null;
+  const remaining = n(o.remainingQueries ?? o.remaining);
+  const total = n(o.totalQueries ?? o.total);
+  if (remaining === null) return null;
+  const wait = n(o.waitTimeSeconds ?? o.resetAfterSeconds ?? o.secondsUntilReset);
+  const win = n(o.windowSizeSeconds);
+  return {
+    remaining, total,
+    resetsAt: wait && wait > 0 ? now + wait * 1000 : null,
+    windowMs: win ? win * 1000 : null,
+    tokensLeft: n(o.remainingTokens), tokensTotal: n(o.totalTokens),
+  };
+}
+
+export function parseGrok(data, now = Date.now()) {
+  const out = [];
+  const main = parseGrokEntry(data, now);
+  if (main) out.push({ effort: null, ...main });
+  const hi = parseGrokEntry(data?.highEffortRateLimits, now);
+  if (hi) out.push({ effort: 'high', ...hi });
+  const lo = parseGrokEntry(data?.lowEffortRateLimits, now);
+  if (lo) out.push({ effort: 'low', ...lo });
+  return out;
+}
+
+export async function recordGrok(model, kind, data, settings) {
+  const entries = parseGrok(data);
+  if (!entries.length) return;
+  const now = Date.now();
+  const store = await db.update('grok:limits', (cur) => {
+    const s = cur || { models: {} };
+    s.models[model] = { model, kind: kind || 'DEFAULT', entries, at: now, lastUsed: s.models[model]?.lastUsed || now };
+    return s;
+  }, { models: {} });
+  for (const e of entries) {
+    if (!e.total) continue;
+    const used = (1 - e.remaining / e.total) * 100;
+    const crossed = [...settings.notify.thresholds].reverse().find((t) => used >= t);
+    if (crossed) {
+      const ids = settings.notify.thresholds.filter((t) => t <= crossed).map((t) => `grok|${model}|${e.effort}|${e.resetsAt ? Math.round(e.resetsAt / 600000) : 'x'}|${t}`);
+      await fire(settings, ids[ids.length - 1], `${grokModelName(model)}: ${e.remaining} of ${e.total} queries left`,
+        e.resetsAt ? `Resets ${new Date(e.resetsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.` : 'Open TokenPulse for details.');
+      await markFired(ids);
+    }
+  }
+  return store;
+}
+
+export async function noteGrokModel(model) {
+  await db.update('grok:limits', (cur) => {
+    const s = cur || { models: {} };
+    s.models[model] = { ...(s.models[model] || { model, kind: 'DEFAULT', entries: [] }), lastUsed: Date.now() };
+    return s;
+  }, { models: {} });
+}
+
+export async function refreshGrok(settings) {
+  const s = await db.get('grok:limits', { models: {} });
+  const recent = Object.values(s.models)
+    .filter((m) => Date.now() - (m.lastUsed || m.at || 0) < 7 * 24 * 3600 * 1000)
+    .sort((a, b) => (b.lastUsed || 0) - (a.lastUsed || 0))
+    .slice(0, 4);
+  for (const m of recent) {
+    const res = await viaTab('grok', [{ method: 'POST', path: '/rest/rate-limits', body: { requestKind: m.kind || 'DEFAULT', modelName: m.model } }]);
+    const json = res?.['/rest/rate-limits']?.json;
+    if (json) await recordGrok(m.model, m.kind, json, settings);
+  }
+}
+
+// ---------- ChatGPT ----------
+
+function time(v, now) {
+  if (v == null) return null;
+  if (typeof v === 'number') return v < 1e12 ? (v > 1e9 ? v * 1000 : now + v * 1000) : v;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? t : null;
+}
+
+export function parseChatGPT(data, now = Date.now()) {
+  const out = [];
+  for (const b of Array.isArray(data?.blocked_features) ? data.blocked_features : []) {
+    const name = clean(b?.name || b?.feature_name || b?.feature);
+    if (name) out.push({ label: name.replace(/_/g, ' '), state: 'blocked', limit: n(b.limit), resetsAt: time(b.resets_after ?? b.reset_after, now) });
+  }
+  for (const m of Array.isArray(data?.model_limits) ? data.model_limits : []) {
+    const name = clean(m?.model_slug || m?.slug || m?.model);
+    if (name) out.push({ label: name, state: 'blocked', limit: n(m.limit), resetsAt: time(m.resets_after ?? m.reset_after, now) });
+  }
+  for (const p of Array.isArray(data?.limits_progress) ? data.limits_progress : []) {
+    const name = clean(p?.feature_name || p?.name);
+    if (name) out.push({ label: name.replace(/_/g, ' '), state: 'progress', remaining: n(p.remaining), resetsAt: time(p.reset_after ?? p.resets_after, now) });
+  }
+  return out;
+}
+
+export async function recordChatGPT(data, settings) {
+  const items = parseChatGPT(data);
+  await db.set({ 'chatgpt:limits': { items, at: Date.now() } });
+  for (const it of items.filter((i) => i.state === 'blocked')) {
+    await fire(settings, `chatgpt|${it.label}|${it.resetsAt ? Math.round(it.resetsAt / 600000) : 'x'}`,
+      `ChatGPT limit reached: ${it.label}`,
+      it.resetsAt ? `Available again ${new Date(it.resetsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : 'ChatGPT did not say when it resets.');
+  }
+}

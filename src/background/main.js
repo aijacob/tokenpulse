@@ -1,0 +1,608 @@
+// TokenPulse service worker: routing, sites, alarms, badge and the on-page pill.
+
+import * as db from './db.js';
+import * as claude from './claude.js';
+import { recordGrok, noteGrokModel, refreshGrok, recordChatGPT } from './quotas.js';
+import * as agents from './agents.js';
+import * as status from './status.js';
+import { countMessage, setContext, prune, totalsFor, sum, localDay } from './tokens.js';
+import { fire } from './notify.js';
+import { vet } from './validate.js';
+import { normalize } from '../lib/settings.js';
+import { PROVIDERS, byId } from '../lib/providers.js';
+import { primaryLimit, findLimit, elapsedPct, level, HOUR, WEEK } from '../lib/usage.js';
+import { paceStatus, budgetPace, dayElapsed } from '../lib/pace.js';
+import { peakNow } from '../lib/peak.js';
+
+// Sites whose pages need the small page-world hook (to see replies finish, or a site's own quota answers).
+const NEEDS_HOOK = new Set(['claude', 'grok', 'chatgpt']);
+
+// ---------- settings ----------
+
+let settingsCache = null;
+async function getSettings() {
+  if (!settingsCache) settingsCache = normalize(await db.get('settings'));
+  return settingsCache;
+}
+async function saveSettings(next) {
+  settingsCache = normalize(next);
+  await db.set({ settings: settingsCache });
+  return settingsCache;
+}
+
+// ---------- which sites are on ----------
+
+// A site is on when the person granted TokenPulse access to it. Nothing else counts.
+async function enabledProviders() {
+  const { origins = [] } = await chrome.permissions.getAll();
+  return PROVIDERS.filter((p) => p.matches.every((m) => origins.includes(m))).map((p) => p.id);
+}
+
+async function registerProvider(id) {
+  const p = byId(id);
+  if (!p) return;
+  const scripts = [];
+  if (NEEDS_HOOK.has(id)) {
+    scripts.push({ id: `tp-${id}-hook`, matches: p.matches, js: ['src/content/page-hook.js'], runAt: 'document_start', world: 'MAIN', allFrames: false, persistAcrossSessions: true });
+  }
+  scripts.push({ id: `tp-${id}`, matches: p.matches, js: ['src/content/adapters.js', 'src/content/content.js'], runAt: 'document_idle', allFrames: false, persistAcrossSessions: true });
+  const ids = scripts.map((s) => s.id);
+  const existing = await chrome.scripting.getRegisteredContentScripts({ ids });
+  if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: existing.map((s) => s.id) });
+  await chrome.scripting.registerContentScripts(scripts);
+
+  // Start working in tabs that are already open, without a reload.
+  for (const tab of await chrome.tabs.query({ url: p.matches })) {
+    try {
+      if (NEEDS_HOOK.has(id)) await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['src/content/page-hook.js'], world: 'MAIN' });
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['src/content/adapters.js', 'src/content/content.js'] });
+    } catch { /* tab may be closing or not yet loaded */ }
+  }
+}
+
+async function unregisterProvider(id) {
+  const ids = [`tp-${id}-hook`, `tp-${id}`];
+  const existing = await chrome.scripting.getRegisteredContentScripts({ ids });
+  if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: existing.map((s) => s.id) });
+}
+
+// Keep registrations matching permissions, e.g. after the person removes access in Chrome's menu.
+async function syncRegistrations() {
+  const on = await enabledProviders();
+  for (const p of PROVIDERS) {
+    if (on.includes(p.id)) {
+      const reg = await chrome.scripting.getRegisteredContentScripts({ ids: [`tp-${p.id}`] });
+      if (!reg.length) await registerProvider(p.id);
+    } else {
+      await unregisterProvider(p.id);
+    }
+  }
+  return on;
+}
+
+chrome.permissions.onRemoved.addListener(() => { syncRegistrations().then(changed); });
+chrome.permissions.onAdded.addListener(() => { syncRegistrations().then(changed); });
+
+// ---------- state for the interface ----------
+
+async function fullState() {
+  const [settings, enabled, c, v, ag] = await Promise.all([
+    getSettings(), enabledProviders(), claude.snapshot(),
+    db.getMany(['grok:limits', 'chatgpt:limits', 'tok:hours', 'tok:chats', 'reading', 'status']),
+    agents.snapshot(),
+  ]);
+  return {
+    now: Date.now(),
+    settings,
+    enabled,
+    claude: c,
+    grok: v['grok:limits'] || { models: {} },
+    chatgpt: v['chatgpt:limits'] || null,
+    hours: v['tok:hours'] || {},
+    chats: v['tok:chats'] || {},
+    reading: v.reading || {},
+    status: v.status || null,
+    agents: ag,
+  };
+}
+
+function round(n) { return Math.round(n * 10) / 10; }
+
+// What the pill on one site shows. Computed here so the content script needs no logic or storage.
+async function pillState(provider) {
+  const s = await getSettings();
+  const state = { provider, pill: { ...s.pill }, theme: s.theme, numbers: s.numbers, limits: [], peak: null, today: null, budget: null, context: byId(provider)?.context || null };
+  const now = Date.now();
+
+  if (provider === 'claude') {
+    const c = await claude.snapshot();
+    const u = c.usage;
+    for (const key of ['session', 'weekly']) {
+      const l = key === 'weekly' ? weeklyLimit(u) : findLimit(u, key);
+      if (!l) continue;
+      const e = elapsedPct(l, now);
+      const serverPace = key === 'weekly' && l.key === 'weekly' && u.pace?.state ? { heads_up: 'ahead', limit_hit: 'done', on_track: 'ontrack' }[u.pace.state] : null;
+      state.limits.push({ label: key === 'session' ? 'Session' : 'Week', title: l.label, percent: round(l.percent), elapsed: e, resetsAt: l.resetsAt, pace: serverPace || paceStatus(l.percent, e), level: level(l, u, now) });
+    }
+    if (s.peak.enabled && findLimit(u, 'session')) {
+      const p = peakNow(s.peak, now);
+      state.peak = { active: p.active, end: p.end, next: p.next?.start || null };
+    }
+  } else if (provider === 'grok') {
+    const g = await db.get('grok:limits', { models: {} });
+    const m = Object.values(g.models).filter((x) => x.entries?.length).sort((a, b) => (b.lastUsed || 0) - (a.lastUsed || 0))[0];
+    const e = m?.entries?.find((x) => x.total && (!x.resetsAt || x.resetsAt > now));
+    if (e) {
+      const used = (1 - e.remaining / e.total) * 100;
+      const el = e.windowMs && e.resetsAt ? Math.max(0, (1 - (e.resetsAt - now) / e.windowMs) * 100) : null;
+      state.limits.push({ label: 'Queries', title: `${m.model}: ${e.remaining} of ${e.total} left`, percent: round(used), elapsed: el, resetsAt: e.resetsAt, pace: paceStatus(used, el), level: used >= 90 ? 'danger' : used >= 75 ? 'warn' : 'ok', remaining: e.remaining, total: e.total });
+    }
+  } else if (provider === 'chatgpt') {
+    const cg = await db.get('chatgpt:limits');
+    const blocked = cg?.items?.find((i) => i.state === 'blocked' && (!i.resetsAt || i.resetsAt > now));
+    if (blocked) state.blocked = { label: blocked.label, resetsAt: blocked.resetsAt };
+  }
+
+  const hours = await db.get('tok:hours', {});
+  const by = totalsFor(hours, localDay());
+  const mine = by[provider] || { in: 0, out: 0, msgs: 0 };
+  state.today = { all: sum(by), site: mine.in + mine.out };
+  const elapsed = dayElapsed(new Date(), s.activeHours.start, s.activeHours.end);
+  const budget = s.budgets.perProvider[provider]?.daily || s.budgets.daily;
+  if (budget) {
+    const spent = s.budgets.perProvider[provider]?.daily ? state.today.site : state.today.all;
+    state.budget = { ...budgetPace(spent, budget, elapsed), spent, budget };
+  }
+  return state;
+}
+
+let pushTimer = null;
+function changed() {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(async () => {
+    chrome.runtime.sendMessage({ type: 'tp:changed' }).catch(() => {});
+    await updateBadge();
+    for (const id of await enabledProviders()) {
+      const p = byId(id);
+      const tabs = await chrome.tabs.query({ url: p.matches }).catch(() => []);
+      if (!tabs.length) continue;
+      const st = await pillState(id);
+      for (const t of tabs) chrome.tabs.sendMessage(t.id, { type: 'tp:state', state: st }, { frameId: 0 }).catch(() => {});
+    }
+  }, 250);
+}
+
+// ---------- badge ----------
+
+const BADGE = { ok: '#1F9D73', warn: '#B87900', danger: '#C2362F', none: '#4B5570', tokens: '#5B4BC4' };
+
+// The all-models weekly limit, or the fullest weekly limit when a plan only has per-model ones.
+function weeklyLimit(u) {
+  return findLimit(u, 'weekly') || (u?.limits || []).filter((x) => x.key.startsWith('weekly')).sort((a, b) => b.percent - a.percent)[0] || null;
+}
+
+let rotateAt = 0;
+
+function shortNum(n) {
+  if (n < 1000) return String(Math.round(n));
+  if (n < 10000) return `${(n / 1000).toFixed(1)}k`;
+  if (n < 1e6) return `${Math.round(n / 1000)}k`;
+  return `${(n / 1e6).toFixed(1)}M`;
+}
+
+async function updateBadge() {
+  const s = await getSettings();
+  const on = await enabledProviders();
+  const set = async (text, color, title) => {
+    await chrome.action.setBadgeText({ text });
+    if (color) await chrome.action.setBadgeBackgroundColor({ color });
+    if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ color: '#FFFFFF' });
+    await chrome.action.setTitle({ title: `TokenPulse${title ? `\n${title}` : ''}` });
+  };
+  let src = s.badge;
+  if (src === 'off') return set('', null, '');
+  const c = on.includes('claude') ? await claude.snapshot() : null;
+  const u = c?.usage;
+  if (src === 'auto') src = u?.limits?.length ? 'claude-tightest-or-session' : 'tokens-today';
+
+  const hours = await db.get('tok:hours', {});
+  const today = sum(totalsFor(hours, localDay()));
+
+  if (src.startsWith('claude')) {
+    if (!u?.limits?.length) return set(u?.error === 'signed-out' ? '!' : '', BADGE.none, u?.error === 'signed-out' ? 'Sign in to claude.ai' : 'No Claude limits yet');
+    let l;
+    if (src === 'claude-session') l = findLimit(u, 'session');
+    else if (src === 'claude-weekly') l = weeklyLimit(u);
+    else if (src === 'claude-tightest') l = u.limits.reduce((a, b) => (b.percent > a.percent ? b : a));
+    else l = primaryLimit(u);
+    if (!l) return set('', null, '');
+    const lines = u.limits.map((x) => `Claude ${x.label.toLowerCase()}: ${Math.round(x.percent)}%`);
+    return set(`${Math.round(l.percent)}`, BADGE[level(l, u)], [...lines, `Tokens today: ${today.toLocaleString()}`].join('\n'));
+  }
+  if (src === 'rotate') {
+    const list = await rotateItems(u);
+    if (!list.length) return set(today ? shortNum(today) : '', BADGE.tokens, `Tokens today, all AIs: ${today.toLocaleString()}`);
+    const it = list[rotateAt % list.length];
+    return set(`${it.tag}${Math.round(it.percent)}`, BADGE[it.level], list.map((x) => `${x.name}: ${Math.round(x.percent)}%`).join('\n'));
+  }
+  if (src === 'grok') {
+    const g = await db.get('grok:limits', { models: {} });
+    let worst = null;
+    for (const m of Object.values(g.models)) for (const e of m.entries || []) {
+      if (!e.total || (e.resetsAt && e.resetsAt <= Date.now())) continue;
+      const used = (1 - e.remaining / e.total) * 100;
+      if (!worst || used > worst.used) worst = { used, m, e };
+    }
+    if (!worst) return set('', null, 'No Grok quota seen yet');
+    return set(`${Math.round(worst.used)}`, worst.used >= 90 ? BADGE.danger : worst.used >= 75 ? BADGE.warn : BADGE.ok, `${worst.m.model}: ${worst.e.remaining} of ${worst.e.total} queries left`);
+  }
+  if (src === 'codex-primary' || src === 'codex-secondary') {
+    const cx = await db.get('agents:codex');
+    const w0 = cx?.main?.[src === 'codex-primary' ? 'primary' : 'secondary'];
+    const w = w0?.resetsAt && w0.resetsAt <= Date.now() ? { ...w0, usedPercent: 0, resetsAt: null } : w0;
+    if (!w) return set('', null, 'No Codex limits yet. Connect coding agents in settings.');
+    const lvl = w.usedPercent >= 90 ? 'danger' : w.usedPercent >= 75 || paceStatus(w.usedPercent, agents.windowElapsed(w)) === 'ahead' ? 'warn' : 'ok';
+    return set(`${Math.round(w.usedPercent)}`, BADGE[lvl], `Codex ${src === 'codex-primary' ? '5-hour' : 'weekly'} limit: ${Math.round(w.usedPercent)}% used`);
+  }
+  if (src === 'agents-today') {
+    const sm = await db.get('agents:summary');
+    const hk = localDay();
+    let t = 0;
+    for (const a of Object.values(sm?.agents || {})) for (const [k, r] of Object.entries(a.hours || {})) if (k.startsWith(hk)) t += r[0] + r[1];
+    return set(t ? shortNum(t) : '', BADGE.tokens, `Coding agent tokens today: ${t.toLocaleString()} (input and output, cache not counted)`);
+  }
+  if (src === 'budget' && s.budgets.daily) {
+    const used = (today / s.budgets.daily) * 100;
+    return set(`${Math.round(used)}`, used >= 90 ? BADGE.danger : used >= 75 ? BADGE.warn : BADGE.ok, `Daily budget: ${today.toLocaleString()} of ${s.budgets.daily.toLocaleString()} tokens`);
+  }
+  return set(today ? shortNum(today) : '', BADGE.tokens, `Tokens today, all AIs: ${today.toLocaleString()}`);
+}
+
+// Every limit TokenPulse knows right now, for the badge that takes turns. Tags fit the 4-character badge.
+async function rotateItems(u) {
+  const out = [];
+  const lv = (p) => (p >= 90 ? 'danger' : p >= 75 ? 'warn' : 'ok');
+  const ses = findLimit(u, 'session');
+  if (ses) out.push({ tag: 'S', name: 'Claude session', percent: ses.percent, level: level(ses, u) });
+  const wk = weeklyLimit(u);
+  if (wk) out.push({ tag: 'W', name: `Claude ${wk.label.toLowerCase()}`, percent: wk.percent, level: level(wk, u) });
+  const cx = await db.get('agents:codex');
+  const live = (w) => (w?.resetsAt && w.resetsAt <= Date.now() ? 0 : w?.usedPercent);
+  if (cx?.main?.primary) out.push({ tag: 'C', name: 'Codex 5-hour', percent: live(cx.main.primary), level: lv(live(cx.main.primary)) });
+  if (cx?.main?.secondary) out.push({ tag: 'CW', name: 'Codex weekly', percent: live(cx.main.secondary), level: lv(live(cx.main.secondary)) });
+  const g = await db.get('grok:limits', { models: {} });
+  let worst = null;
+  for (const m of Object.values(g.models)) for (const e of m.entries || []) if (e.total && (!e.resetsAt || e.resetsAt > Date.now())) {
+    const used = (1 - e.remaining / e.total) * 100;
+    if (!worst || used > worst) worst = used;
+  }
+  if (worst !== null) out.push({ tag: 'G', name: 'Grok queries', percent: worst, level: lv(worst) });
+  return out.filter((x) => Number.isFinite(x.percent));
+}
+
+// ---------- allowance that will go unused ----------
+
+async function checkLeftover() {
+  const s = await getSettings();
+  const L = s.notify.leftover;
+  if (!L.on) return;
+  const now = Date.now();
+  const items = [];
+  if ((await enabledProviders()).includes('claude')) {
+    const w = findLimit((await claude.snapshot()).usage, 'weekly');
+    if (w?.resetsAt) items.push({ id: 'claude-weekly', name: 'Claude weekly limit', percent: w.percent, resetsAt: w.resetsAt });
+  }
+  const cx = await db.get('agents:codex');
+  const cw = cx?.main?.secondary;
+  if (cw?.resetsAt && (cw.windowMinutes || 0) >= 24 * 60) items.push({ id: 'codex-weekly', name: 'Codex weekly limit', percent: cw.usedPercent, resetsAt: cw.resetsAt });
+  for (const it of items) {
+    const left = it.resetsAt - now;
+    if (left <= 0 || left > L.hours * HOUR || it.percent >= L.below) continue;
+    await fire(s, `leftover|${it.id}|${it.resetsAt}`, `${it.name}: ${Math.round(100 - it.percent)}% still unused`,
+      `It resets ${clock(it.resetsAt)}, in ${Math.max(1, Math.round(left / HOUR))} h. Unused allowance does not carry over, so this is a good time for heavier work.`);
+  }
+}
+
+// Run one piece of background work without letting its failure stop the rest.
+async function safely(fn) {
+  try { await fn(); } catch (e) { console.warn('TokenPulse:', e?.message || e); }
+}
+
+// ---------- peak hours ----------
+
+async function schedulePeakAlarms() {
+  await chrome.alarms.clear('peak-soon');
+  await chrome.alarms.clear('peak-end');
+  await chrome.alarms.clear('peak-flip');
+  const s = await getSettings();
+  if (!s.peak.enabled || !(await enabledProviders()).includes('claude')) return;
+  const p = peakNow(s.peak);
+  if (p.active) {
+    if (s.notify.peakEnd) chrome.alarms.create('peak-end', { when: p.end + 1000 });
+  } else if (p.next) {
+    if (s.notify.peakBefore > 0) {
+      const when = p.next.start - s.notify.peakBefore * 60000;
+      chrome.alarms.create('peak-soon', { when: Math.max(Date.now() + 1000, when) });
+    }
+    if (s.notify.peakEnd) chrome.alarms.create('peak-end', { when: p.next.end + 1000 });
+  }
+  // Recheck at the next boundary so the pill and badge flip on time.
+  const boundary = p.active ? p.end : p.next?.start;
+  if (boundary) chrome.alarms.create('peak-flip', { when: boundary + 1000 });
+}
+
+const clock = (t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
+async function onPeakAlarm(name) {
+  const s = await getSettings();
+  const p = peakNow(s.peak);
+  if (name === 'peak-soon' && !p.active && p.next) {
+    await fire(s, `peak-soon|${p.next.start}`, `Claude peak hours start at ${clock(p.next.start)}`,
+      `Until ${clock(p.next.end)}, a 5-hour session runs out faster. Weekly limits don't change. Good time to finish heavy work.`);
+  }
+  if (name === 'peak-end' && !p.active) {
+    await fire(s, `peak-end|${new Date().toDateString()}`, 'Claude peak hours are over', 'Sessions go further again until the next peak.');
+  }
+  await schedulePeakAlarms();
+  changed();
+}
+
+// ---------- daily recap ----------
+
+async function scheduleRecap() {
+  await chrome.alarms.clear('recap');
+  const s = await getSettings();
+  if (!s.recap.on) return;
+  const d = new Date();
+  d.setHours(Math.floor(s.recap.at / 60), s.recap.at % 60, 0, 0);
+  if (d.getTime() <= Date.now() + 1000) d.setDate(d.getDate() + 1);
+  chrome.alarms.create('recap', { when: d.getTime() });
+}
+
+async function sendRecap() {
+  const s = await getSettings();
+  if (!s.recap.on) return;
+  const hours = await db.get('tok:hours', {});
+  const by = totalsFor(hours, localDay());
+  const chat = sum(by);
+  const sm = await db.get('agents:summary');
+  let agentTokens = 0;
+  for (const a of Object.values(sm?.agents || {})) for (const [k, r] of Object.entries(a.hours || {})) if (k.startsWith(localDay())) agentTokens += r[0] + r[1];
+  const top = Object.entries(by).sort((a, b) => (b[1].in + b[1].out) - (a[1].in + a[1].out))[0];
+  const parts = [`${shortNum(chat)} tokens in AI chats`];
+  if (agentTokens) parts.push(`${shortNum(agentTokens)} in coding agents`);
+  if (top) parts.push(`most in ${byId(top[0])?.name || top[0]}`);
+  const c = (await enabledProviders()).includes('claude') ? (await claude.snapshot()).usage : null;
+  const wk = findLimit(c, 'weekly');
+  if (wk) parts.push(`Claude weekly limit at ${Math.round(wk.percent)}%`);
+  await fire(s, `recap|${localDay()}`, 'Your AI day', `${parts.join(', ')}.`);
+}
+
+// ---------- alarms ----------
+
+async function ensurePoll() {
+  const s = await getSettings();
+  const a = await chrome.alarms.get('poll');
+  if (!a || a.periodInMinutes !== s.pollMinutes) chrome.alarms.create('poll', { periodInMinutes: s.pollMinutes, delayInMinutes: 0.1 });
+  if (!(await chrome.alarms.get('daily'))) chrome.alarms.create('daily', { periodInMinutes: 24 * 60, delayInMinutes: 5 });
+  if (s.badge === 'rotate') { if (!(await chrome.alarms.get('badge-rotate'))) chrome.alarms.create('badge-rotate', { periodInMinutes: 0.5 }); }
+  else await chrome.alarms.clear('badge-rotate');
+}
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  const n = alarm.name;
+  const on = await enabledProviders();
+  if (n === 'poll') {
+    if (on.includes('claude')) await safely(async () => { const org = await claude.currentOrg(); if (org) await claude.refresh(org, 'poll'); });
+    if (on.includes('grok')) await safely(async () => refreshGrok(await getSettings()));
+    await safely(async () => agents.refresh(await getSettings()));
+    await safely(async () => status.refresh(await getSettings()));
+    await safely(checkLeftover);
+    changed();
+  } else if (n === 'badge-rotate') {
+    rotateAt += 1;
+    await updateBadge();
+  } else if (n === 'recap') {
+    await sendRecap();
+    await scheduleRecap();
+  } else if (n.startsWith('claude-reset:') || n.startsWith('claude-turn:')) {
+    const org = n.split(':')[1];
+    if (!on.includes('claude')) return;
+    if (n.startsWith('claude-turn:')) await claude.refresh(org, 'turn').then(() => claude.closeTurn(org));
+    else await claude.refresh(org, 'reset');
+  } else if (n.startsWith('peak-')) {
+    await onPeakAlarm(n);
+  } else if (n === 'daily') {
+    await prune((await getSettings()).retentionDays);
+  }
+});
+
+chrome.notifications.onClicked.addListener((id) => {
+  chrome.notifications.clear(id);
+  chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/dashboard.html') });
+});
+
+// ---------- messages ----------
+
+async function handlePage(msg, v, sender) {
+  const s = await getSettings();
+  const p = v.provider;
+  switch (msg.type) {
+    case 'hr:hello':
+    case 'hr:tick': {
+      const org = await claude.resolveOrg(msg.orgId);
+      if (!org) return { ok: false };
+      if (msg.visible && msg.conversationId) await claude.markSeen(org, msg.conversationId, msg.title);
+      const latest = (await claude.snapshot()).usage;
+      const stale = !latest?.checkedAt || Date.now() - latest.checkedAt > (msg.type === 'hr:hello' ? 15000 : 45000);
+      if (stale && msg.visible) await claude.refresh(org, msg.type);
+      if (msg.type === 'hr:hello') return { ok: true, state: await pillState('claude') };
+      return { ok: true };
+    }
+    case 'hr:turn-start': {
+      const org = await claude.resolveOrg(msg.orgId);
+      if (org) await claude.onTurnStart(org, msg, v.tabId);
+      return { ok: true };
+    }
+    case 'hr:turn-end': {
+      const org = await claude.resolveOrg(msg.orgId);
+      if (org) await claude.onTurnEnd(org, msg);
+      return { ok: true };
+    }
+    case 'tok:count': {
+      const r = await countMessage(p, msg, s);
+      if (r.counted) changed();
+      return r;
+    }
+    case 'tok:context':
+      await setContext(p, msg);
+      return { ok: true };
+    case 'grok:limits':
+      await recordGrok(msg.model, msg.kind, msg.data, s);
+      await noteGrokModel(msg.model);
+      changed();
+      return { ok: true };
+    case 'grok:model':
+      await noteGrokModel(msg.model);
+      return { ok: true };
+    case 'chatgpt:codex': {
+      const l = agents.codexFromWeb(msg.data);
+      if (l) { await agents.recordCodexLimits(l, s); changed(); }
+      return { ok: true };
+    }
+    case 'chatgpt:init':
+      await recordChatGPT(msg.data, s);
+      changed();
+      return { ok: true };
+    case 'tp:pill-pos': {
+      const cur = await getSettings();
+      await saveSettings({ ...cur, pill: { ...cur.pill, pos: { x: msg.x, y: msg.y } } });
+      changed();
+      return { ok: true };
+    }
+    case 'tp:reading':
+      await db.update('reading', (r) => ({ ...(r || {}), [p]: { found: msg.found, onChat: msg.onChat, at: Date.now() } }), {});
+      return { ok: true, state: await pillState(p) };
+    default:
+      return null;
+  }
+}
+
+async function handleExtension(msg) {
+  switch (msg.type) {
+    case 'ui:state':
+      return fullState();
+    case 'ui:refresh': {
+      const on = await enabledProviders();
+      if (on.includes('claude')) await safely(async () => {
+        const org = await claude.resolveOrg(null);
+        if (org) await claude.refresh(org, 'manual');
+        await claude.loadOrgs(true);
+      });
+      if (on.includes('grok')) await safely(async () => refreshGrok(await getSettings()));
+      await safely(async () => agents.refresh(await getSettings()));
+      await safely(async () => status.refresh(await getSettings(), true));
+      changed();
+      return fullState();
+    }
+    case 'ui:switch-org':
+      if (typeof msg.orgId === 'string' && /^[0-9a-f-]{36}$/i.test(msg.orgId)) {
+        await claude.setCurrentOrg(msg.orgId);
+        await claude.refresh(msg.orgId, 'manual');
+        changed();
+      }
+      return fullState();
+    case 'ui:settings':
+      return getSettings();
+    case 'ui:agents-check': {
+      const st = await agents.hello();
+      if (st.state === 'connected') await agents.refresh(await getSettings());
+      changed();
+      return fullState();
+    }
+    case 'ui:set-settings': {
+      const s = await saveSettings(msg.settings);
+      await ensurePoll();
+      await schedulePeakAlarms();
+      await scheduleRecap();
+      await safely(async () => status.refresh(s, true));
+      changed();
+      return s;
+    }
+    case 'ui:enable': {
+      if (!byId(msg.provider)) return { ok: false };
+      // The permission itself is granted by the person in the settings page; only act if it was.
+      if (!(await enabledProviders()).includes(msg.provider)) return { ok: false, reason: 'no permission' };
+      await registerProvider(msg.provider);
+      if (msg.provider === 'claude') { await claude.resolveOrg(null).then((o) => o && claude.refresh(o, 'manual')); await schedulePeakAlarms(); }
+      changed();
+      return { ok: true };
+    }
+    case 'ui:disable': {
+      const p = byId(msg.provider);
+      if (!p) return { ok: false };
+      await unregisterProvider(p.id);
+      await chrome.permissions.remove({ origins: p.matches }).catch(() => {});
+      changed();
+      return { ok: true };
+    }
+    case 'ui:clear': {
+      await db.clearAll(['settings', 'secret:hmac']);
+      await db.seenClear();
+      changed();
+      return { ok: true };
+    }
+    case 'ui:export': {
+      const all = await db.getMany(await db.keys());
+      delete all['secret:hmac'];
+      return all;
+    }
+    default:
+      return null;
+  }
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  (async () => {
+    const enabled = await enabledProviders();
+    const v = vet(msg, sender, enabled);
+    if (!v.ok) return null;
+    return v.kind === 'extension' ? handleExtension(msg) : handlePage(msg, v, sender);
+  })().then(sendResponse, () => sendResponse(null));
+  return true;
+});
+
+// Nothing outside TokenPulse may talk to it.
+chrome.runtime.onMessageExternal?.addListener(() => false);
+chrome.runtime.onConnectExternal?.addListener((port) => port.disconnect());
+
+// ---------- lifecycle ----------
+
+chrome.runtime.onInstalled.addListener(async (details) => {
+  if (!(await db.get('settings'))) await saveSettings({});
+  await scheduleRecap();
+  await ensurePoll();
+  await syncRegistrations();
+  await schedulePeakAlarms();
+  await updateBadge();
+  if (chrome.sidePanel?.setPanelBehavior) chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
+  if (details.reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html#welcome') });
+});
+
+chrome.runtime.onStartup.addListener(async () => {
+  await scheduleRecap();
+  await ensurePoll();
+  await syncRegistrations();
+  await schedulePeakAlarms();
+  await updateBadge();
+});
+
+claude.init({
+  onChange: () => changed(),
+  getSettings,
+  // Claude usage that happened outside the browser: was it Claude Code?
+  agentActive: async (withinMs) => {
+    const t = await agents.lastActivity('claude-code');
+    return !!t && Date.now() - t < withinMs;
+  },
+});
