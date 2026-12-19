@@ -62,10 +62,10 @@
   }
 
   // Links to single chats, which sit below the main menu in the left panel.
-  const CHAT_LINKS = { claude: 'a[href^="/chat/"]', chatgpt: 'a[href^="/c/"]' };
+  const CHAT_LINKS = { claude: 'a[href^="/chat/"], a[href^="/scheduled-task/"]', chatgpt: 'a[href^="/c/"]' };
   // The left panel's main menu: links that every account has, so the usage section can sit after them.
   const NAV_LINKS = {
-    claude: /^\/(recents|projects|artifacts|code|customize|chats)(\/|$|\?)/,
+    claude: /^\/(recents|projects|cowork|artifacts|code|customize|plugins|duet|explore|library|chats)(\/|$|\?)/,
     chatgpt: /^\/(gpts|library|codex|images|sora|g\/)/,
   };
   function navAnchor(id) {
@@ -78,12 +78,17 @@
     for (const nav of navs) {
       const links = [...nav.querySelectorAll('a[href]')].filter((a) => re.test(a.getAttribute('href') || ''));
       if (!links.length) continue;
-      // The menu is the largest block around these links that holds no links to single chats.
+      // The main menu sits above the chat lists. Lists like Recents can hold a matching link too
+      // (Claude's "View all" goes to /chats), so only links above the first chat count, and the
+      // section goes after the block around the last of them: the largest block that holds no
+      // links to single chats.
       const chats = CHAT_LINKS[id];
-      let box = links[0];
-      while (box.parentElement && box.parentElement !== nav && !box.parentElement.querySelector(chats)) box = box.parentElement;
-      if (!links.every((a) => box.contains(a))) continue;
-      return { nav, after: box };
+      const firstChat = nav.querySelector(chats);
+      const above = firstChat ? links.filter((a) => a.compareDocumentPosition(firstChat) & Node.DOCUMENT_POSITION_FOLLOWING) : links;
+      const last = above.length ? above.at(-1) : firstChat ? links[0] : links.at(-1);
+      let best = last;
+      while (best.parentElement && best.parentElement !== nav && !best.parentElement.querySelector(chats)) best = best.parentElement;
+      return { nav, after: best };
     }
     return null;
   }

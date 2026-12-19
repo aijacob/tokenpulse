@@ -35,7 +35,7 @@ main { flex: 1; display: flex; flex-direction: column; align-items: center; just
 h4 { color: #9a9a95; font-weight: 400; margin: 18px 10px 6px; font-size: 12px; }
 </style></head><body>
 <nav>${link('/new', 'New chat')}<div class="menu">${link('/recents', 'Chats')}${link('/projects', 'Projects')}${link('/artifacts', 'Artifacts')}${link('/code', 'Code')}${link('/customize', 'Plugins')}</div>
-<h4>Starred</h4>${link('/chat/aaaaaaaa-0000-0000-0000-000000000001', 'Old Port company profile')}${link('/chat/aaaaaaaa-0000-0000-0000-000000000002', 'oldport.ae site fixes')}</nav>
+<h4>Starred</h4>${link('/chat/aaaaaaaa-0000-0000-0000-000000000001', 'Old Port company profile')}${link('/chat/aaaaaaaa-0000-0000-0000-000000000002', 'oldport.ae site fixes')}<div class="recents">${link('/chat/aaaaaaaa-0000-0000-0000-000000000003', 'Old Port pitch')}<div>${link('/chats', 'View all')}</div></div></nav>
 <main><div style="width:640px;margin-bottom:24px"><div data-testid="user-message">Plan the Old Port Solutions launch week for oldport.ae.</div><div class="font-claude-response">${'Old Port Solutions launch week covers the website, three LinkedIn posts and a short video. '.repeat(12)}</div><div data-testid="user-message">Now expand every post into a full brief.</div><div class="font-claude-response" style="max-height:200px;overflow:hidden">${'Brief: Old Port Solutions positions itself as the strategy partner for UAE brands, with design and media under one roof. '.repeat(2600)}</div></div>
 <div class="box"><fieldset style="border:0;margin:0;padding:0"><div class="ed" contenteditable="true" data-testid="chat-input">How can I help you today?</div></fieldset>
 <div class="tools"><span>+</span><span>Fable 5.2 High</span></div></div></main>
