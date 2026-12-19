@@ -63,7 +63,8 @@ export function vet(msg, sender, enabled) {
   if (!sender || sender.id !== chrome.runtime.id) return { ok: false, reason: 'foreign sender' };
   if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return { ok: false, reason: 'no type' };
 
-  const extOrigin = `chrome-extension://${chrome.runtime.id}`;
+  // chrome-extension://<id> in Chromium browsers, moz-extension://<uuid> in Firefox.
+  const extOrigin = chrome.runtime.getURL('').replace(/\/$/, '');
   // TokenPulse's own pages (popup, side panel, settings, dashboard) have the extension's URL.
   // Content scripts carry the URL of the web page they run in, so they can never match this.
   if (typeof sender.url === 'string' && sender.url.startsWith(extOrigin + '/')) {

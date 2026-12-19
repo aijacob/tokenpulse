@@ -2,8 +2,9 @@
 //   dist/tokenpulse-<version>.zip            the extension for the Chrome, Edge and Opera stores
 //                                           (no manifest key: each store gives its own id)
 //   dist/tokenpulse-<version>-unpacked.zip   the same with the key and the companion, for "Load unpacked"
+//   dist/tokenpulse-<version>-firefox.zip    the Firefox build for addons.mozilla.org
 //   dist/tokenpulse-companion.zip            the companion for coding agents
-import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, renameSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -21,6 +22,8 @@ function build(name, edit, extra = []) {
   const dir = join(DIST, name);
   mkdirSync(dir);
   for (const f of [...KEEP, ...extra]) cpSync(join(ROOT, f), join(dir, f), { recursive: true });
+  // Opera's store accepts only files with known extensions.
+  renameSync(join(dir, 'LICENSE'), join(dir, 'LICENSE.txt'));
   const m = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
   edit(m);
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify(m, null, 2) + '\n');
@@ -30,6 +33,24 @@ function build(name, edit, extra = []) {
 
 build(`tokenpulse-${v}`, (m) => { delete m.key; });
 build(`tokenpulse-${v}-unpacked`, () => {}, ['companion']);
+
+// Firefox: an event page instead of a service worker, its own add-on id, a sidebar instead of
+// Chrome's side panel, and the data collection declaration addons.mozilla.org asks for.
+build(`tokenpulse-${v}-firefox`, (m) => {
+  delete m.key;
+  delete m.minimum_chrome_version;
+  delete m.side_panel;
+  m.permissions = m.permissions.filter((p) => p !== 'sidePanel');
+  m.background = { scripts: [m.background.service_worker], type: 'module' };
+  m.sidebar_action = { default_panel: 'src/ui/panel.html?side=1', default_title: 'TokenPulse', default_icon: m.action.default_icon, open_at_install: false };
+  m.browser_specific_settings = {
+    gecko: {
+      id: 'tokenpulse@oldport.ae',
+      strict_min_version: '128.0',
+      data_collection_permissions: { required: ['none'] },
+    },
+  };
+});
 
 const comp = join(DIST, 'tokenpulse-companion');
 mkdirSync(comp);

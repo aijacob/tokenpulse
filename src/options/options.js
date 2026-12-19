@@ -108,8 +108,9 @@ function agentsSection() {
   const ag = st.agents || {};
   const status = ag.status?.state;
   const id = chrome.runtime.id;
-  const DEFAULT_ID = 'dihlnjgcppnbkmbhdhcbnneidlmdihae';
-  const cmd = `node companion/install.mjs${id !== DEFAULT_ID ? ` --extension-id ${id}` : ''}`;
+  // Ids the companion already trusts: GitHub install, Edge Add-ons, Opera add-ons, and Firefox.
+  const KNOWN_IDS = ['dihlnjgcppnbkmbhdhcbnneidlmdihae', 'lkagoedebhhngphdhlhcfbmfajbkpfap', 'flgaohkjlbcfapledljnfmccbjegfbka', 'tokenpulse@oldport.ae'];
+  const cmd = `node companion/install.mjs${KNOWN_IDS.includes(id) ? '' : ` --extension-id ${id}`}`;
   const STATUS = {
     connected: ['on', `Connected to companion ${ag.status?.version || ''}`.trim()],
     'not-installed': ['warn', 'Chrome could not find the companion. Run the install command below, then click Check again. If it still fails, restart Chrome.'],

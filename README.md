@@ -43,7 +43,7 @@
 
 ## Install
 
-Store listings for Chrome, Edge and Opera are on their way. Until then, it installs from the latest release in about a minute.
+TokenPulse is in review at Microsoft Edge Add-ons and Opera add-ons, with the Chrome Web Store and Firefox Add-ons to follow; links will appear here once each is live. Until then, it installs from the latest release in about a minute.
 
 1. Download `tokenpulse-<version>-unpacked.zip` from the [latest release](https://github.com/aijacob/tokenpulse/releases/latest) and unzip it. Or `git clone https://github.com/aijacob/tokenpulse`.
 2. Open `chrome://extensions` and turn on **Developer mode**.
@@ -51,7 +51,7 @@ Store listings for Chrome, Edge and Opera are on their way. Until then, it insta
 4. In the settings page that opens, turn on the AIs you use. Chrome asks you to allow each site, one at a time.
 5. Pin TokenPulse from the puzzle-piece menu. **Alt+Shift+T** opens it.
 
-Works in Chrome, Edge, Brave, Arc, Vivaldi and other Chromium browsers, version 116 or later. To track Claude Code, Codex or Gemini CLI as well, add the [companion](#coding-agents).
+Works in Chrome, Edge, Brave, Arc, Vivaldi, Opera and other Chromium browsers, version 116 or later, and in Firefox 128 or later (`tokenpulse-<version>-firefox.zip`, through about:debugging until the Firefox Add-ons listing is live). To track Claude Code, Codex or Gemini CLI as well, add the [companion](#coding-agents).
 
 ## What it measures
 
@@ -174,7 +174,7 @@ node tests/e2e.cjs out/       # whole extension in Chromium against mocked AI si
 node tests/site-theme.cjs out/  # the pill following a site from dark to light
 node tests/docks.cjs out/     # the message box bar, left panel section and chat meter
 node tests/errors-page.cjs    # nothing lands on chrome://extensions' errors list
-node scripts/pack.mjs         # store zip (no manifest key), unpacked zip and companion zip in dist/
+node scripts/pack.mjs         # store zip (no manifest key), Firefox zip, unpacked zip and companion zip in dist/
 ```
 
 Store listing text, permission justifications and images are in [`docs/store-listing.md`](docs/store-listing.md) and `docs/store/`.
@@ -222,4 +222,4 @@ The log formats TokenPulse reads were learned from the open-source projects [ccu
 
 ## Licence
 
-MIT, by [Athul Iyju Jacob](https://github.com/aijacob). Archivo is licensed under the SIL Open Font License 1.1 (`fonts/OFL.txt`). gpt-tokenizer is MIT (`vendor/gpt-tokenizer.LICENSE`).
+MIT, by [Athul Iyju Jacob](https://github.com/aijacob). Archivo is licensed under the SIL Open Font License 1.1 (`fonts/OFL.txt`). gpt-tokenizer is MIT (`vendor/gpt-tokenizer-LICENSE.txt`).
