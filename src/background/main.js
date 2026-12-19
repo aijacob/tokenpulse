@@ -220,6 +220,16 @@ async function pillState(provider) {
     const cg = await db.get('chatgpt:limits');
     const blocked = cg?.items?.find((i) => i.state === 'blocked' && (!i.resetsAt || i.resetsAt > now));
     if (blocked) state.blocked = { label: blocked.label, resetsAt: blocked.resetsAt };
+    // What ChatGPT says is left of each feature (Thinking, images, uploads, deep research), as of
+    // the last time a ChatGPT page loaded. ChatGPT gives counts left, not totals, so no bars.
+    const ORDER = ['reason', 'image_gen', 'file_upload', 'paste_text_to_file', 'deep_research'];
+    const rank = (k) => { const r = ORDER.indexOf(k); return r < 0 ? 99 : r; };
+    const left = (cg?.items || []).filter((i) => i.state === 'progress' && Number.isFinite(i.remaining) && (!i.resetsAt || i.resetsAt > now))
+      .sort((a, b) => rank(a.key) - rank(b.key));
+    state.limits = left.map((i) => ({
+      label: i.label, title: `${i.label}: ${i.remaining} left`, count: true, remaining: i.remaining, percent: null,
+      resetsAt: i.resetsAt, level: i.remaining === 0 ? 'danger' : i.remaining === 1 ? 'warn' : 'ok', pace: null, asOf: cg.at,
+    }));
     // Codex shares the ChatGPT account, so its limits belong next to ChatGPT.
     const cx = await db.get('agents:codex');
     state.all = [];
@@ -233,6 +243,7 @@ async function pillState(provider) {
       const el = !expired && win && w.resetsAt ? Math.max(0, (1 - (w.resetsAt - now) / win) * 100) : null;
       state.all.push({ key: `codex-${key}`, label: name, percent: round(used), resetsAt: expired ? null : w.resetsAt, elapsed: el, pace: paceStatus(used, el), level: used >= 90 ? 'danger' : used >= 75 ? 'warn' : 'ok' });
     }
+    state.all.unshift(...state.limits.map((l) => ({ key: `chatgpt-${l.label}`, ...l })));
   }
 
   const hours = await db.get('tok:hours', {});

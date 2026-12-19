@@ -55,7 +55,7 @@ main { flex: 1; display: flex; flex-direction: column; align-items: center; just
 <main><div style="width:760px;flex:1;padding-top:80px">
 <div data-user-message-bubble="true"><div class="whitespace-pre-wrap">Write three LinkedIn posts for the Old Port Solutions launch.</div></div>
 <div data-response-body="c23f82d7"><p>${'Old Port Solutions helps brands across the UAE with strategy, design and media. '.repeat(10)}</p></div></div>
-<div class="composer"><div class="grid"><span>+</span><div class="ProseMirror pm" contenteditable="true" role="textbox" aria-label="Ask ChatGPT"></div><span>Think</span></div></div></main></body></html>`;
+<script>setTimeout(() => fetch('/backend-api/conversation/init', { method: 'POST', body: '{}' }), 300);</script><div class="composer"><div class="grid"><span>+</span><div class="ProseMirror pm" contenteditable="true" role="textbox" aria-label="Ask ChatGPT"></div><span>Think</span></div></div></main></body></html>`;
 
 (async () => {
   const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'tpd-')), {
@@ -63,6 +63,13 @@ main { flex: 1; display: flex; flex-direction: column; align-items: center; just
   });
   await ctx.route('https://chatgpt.com/**', (route) => {
     const u = new URL(route.request().url());
+    if (u.pathname === '/backend-api/conversation/init') {
+      const at = (h) => new Date(Date.now() + h * 3600e3).toISOString();
+      return route.fulfill({ json: { blocked_features: [], model_limits: [], limits_progress: [
+        { feature_name: 'deep_research', remaining: 5, reset_after: at(720) }, { feature_name: 'file_upload', remaining: 2, reset_after: at(20) },
+        { feature_name: 'paste_text_to_file', remaining: 3, reset_after: at(20) }, { feature_name: 'image_gen', remaining: 1, reset_after: at(20) },
+        { feature_name: 'reason', remaining: 4, reset_after: at(0.8) }] } });
+    }
     if (u.pathname.startsWith('/backend-api/')) return route.fulfill({ json: {} });
     return route.fulfill({ contentType: 'text/html', body: chatgpt });
   });

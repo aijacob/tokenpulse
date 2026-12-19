@@ -11,7 +11,7 @@ One meter for every AI you use, in the browser and on your computer. TokenPulse 
 | Claude | Real 5-hour session, weekly, per-model weekly and extra usage, from claude.ai | Counted |
 | Claude Duet, mobile, desktop, Claude in Chrome, Claude Code | Included in Claude's real numbers, shown as Claude in other apps | Not visible to a browser |
 | Grok | Real queries left per model, from grok.com | Counted |
-| ChatGPT | Shown when ChatGPT reports you are near or at a limit | Counted exactly (same tokenizer) |
+| ChatGPT | Uses left of Thinking, images, file uploads, long pastes and deep research, with reset times, as ChatGPT reports them; any limit you've hit | Counted exactly (same tokenizer) |
 | Gemini | Not published by Google | Counted |
 | Perplexity, DeepSeek, Le Chat, Copilot | Not published | Counted (beta) |
 | Claude Code | Your Claude plan's limits (above); Claude usage while it works is labelled Claude Code | Exact, from its logs, with cache reads and writes |

@@ -416,17 +416,21 @@
 
     function meter(l) {
       const m = el('div', 'm');
-      m.title = `${l.title}: ${l.percent}% used${l.resetsAt ? `, resets ${clock(l.resetsAt)}` : ''}`;
+      m.title = l.count ? `${l.title}${l.resetsAt ? `, resets ${new Date(l.resetsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}` : `${l.title}: ${l.percent}% used${l.resetsAt ? `, resets ${clock(l.resetsAt)}` : ''}`;
       const head = el('div', 'mh');
       head.append(el('span', 'n', l.label), el('span', 'v', l.remaining != null ? `${l.remaining} left` : `${Math.round(l.percent)}%`));
-      const bar = el('div', 'bar');
-      const f = el('div', `f ${l.level}`);
-      f.style.width = `${Math.min(100, l.percent)}%`;
-      bar.append(f);
-      if (Number.isFinite(l.elapsed)) { const t = el('div', 'tick'); t.style.left = `${l.elapsed}%`; bar.append(t); }
-      m.append(head, bar);
+      m.append(head);
+      // Counts with no known total (ChatGPT's features) have no bar.
+      if (l.percent != null) {
+        const bar = el('div', 'bar');
+        const f = el('div', `f ${l.level}`);
+        f.style.width = `${Math.min(100, l.percent)}%`;
+        bar.append(f);
+        if (Number.isFinite(l.elapsed)) { const t = el('div', 'tick'); t.style.left = `${l.elapsed}%`; bar.append(t); }
+        m.append(bar);
+      }
       // The session countdown always shows; longer windows show theirs on hover or when expanded.
-      if (l.resetsAt && state.pill?.items?.resets !== false) m.append(el('div', `rt${l.label === 'Week' ? ' later' : ''}`, `resets in ${left(l.resetsAt)}`));
+      if (l.resetsAt && state.pill?.items?.resets !== false) m.append(el('div', `rt${l.label === 'Week' || (l.count && l.remaining > 1) ? ' later' : ''}`, `resets in ${left(l.resetsAt)}`));
       return m;
     }
 
@@ -626,7 +630,7 @@
     // The limit most worth a look: one that ran out, then one ahead of pace, then the fullest.
     function urgent(list) {
       const rank = { done: 4, ahead: 3, ontrack: 2, behind: 1, unknown: 0 };
-      return [...(list || [])].sort((a, b) => (rank[b.pace] || 0) - (rank[a.pace] || 0) || b.percent - a.percent)[0] || null;
+      return [...(list || [])].filter((l) => l.percent != null).sort((a, b) => (rank[b.pace] || 0) - (rank[a.pace] || 0) || b.percent - a.percent)[0] || null;
     }
 
     // ---------- the bar in the message box and the section in the left panel ----------
@@ -790,7 +794,7 @@
       btn.append(i);
       return btn;
     }
-    const limitTip = (l, name) => `${name}: ${Math.round(l.percent)}% used${l.resetsAt ? `, resets ${new Date(l.resetsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}${PACE[l.pace] ? `. ${PACE[l.pace]}` : ''}`;
+    const limitTip = (l, name) => `${name}: ${l.count ? `${l.remaining} left (as of ${clock(l.asOf || Date.now())})` : `${Math.round(l.percent)}% used`}${l.resetsAt ? `, resets ${new Date(l.resetsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}${PACE[l.pace] ? `. ${PACE[l.pace]}` : ''}`;
 
     // One line: each limit's share and bar, the session's reset time, and a pace word only for the
     // limit that matters most. The weekly reset time appears on hover.
@@ -803,9 +807,10 @@
       if (items.limits !== false) {
         for (const l of limits) {
           const g = el('span', 'grp');
-          g.title = limitTip(l, l.title);
-          g.append(el('span', 'muted', l.label), el('span', `pct num ${l.level}`, l.remaining != null ? `${l.remaining} left` : `${Math.round(l.percent)}%`), track(l));
-          if (l.resetsAt && items.resets !== false) g.append(el('span', `muted num${l.label === 'Week' ? ' later' : ''}`, left(l.resetsAt)));
+          g.title = limitTip(l, l.count ? l.label : l.title);
+          g.append(el('span', 'muted', l.label), el('span', `pct num ${l.level}`, l.remaining != null ? `${l.remaining} left` : `${Math.round(l.percent)}%`));
+          if (l.percent != null) g.append(track(l));
+          if (l.resetsAt && items.resets !== false) g.append(el('span', `muted num${l.label === 'Week' || (l.count && l.remaining > 1) ? ' later' : ''}`, left(l.resetsAt)));
           if (items.pace !== false && l === lead && PACE[l.pace]) g.append(el('span', `pace ${l.pace}`, PACE[l.pace]));
           wrap.append(g);
         }
@@ -1273,14 +1278,17 @@
         const name = shortName(l);
         row.title = limitTip(l, name);
         const rh = el('div', 'rh');
-        rh.append(el('span', 'n', name), el('span', `pct num ${l.level}`, `${Math.round(l.percent)}%`), el('span', 'muted num', l.resetsAt ? left(l.resetsAt) : ''));
-        row.append(rh, track(l));
+        rh.append(el('span', 'n', name), el('span', `pct num ${l.level}`, l.count ? `${l.remaining} left` : `${Math.round(l.percent)}%`), el('span', 'muted num', l.resetsAt ? left(l.resetsAt) : ''));
+        row.append(rh);
+        if (l.percent != null) row.append(track(l));
         // Only a pace that needs attention gets words; the tick on the bar shows the rest.
         if (l.pace === 'ahead' || l.pace === 'done') row.append(el('div', `note pace ${l.pace}`, PACE[l.pace]));
         rows.append(row);
       }
       if (state.blocked) rows.append(el('div', 'note pace done', `${state.blocked.label} limit reached${state.blocked.resetsAt ? ` until ${clock(state.blocked.resetsAt)}` : ''}`));
       if (state.peak?.active) rows.append(el('div', 'note peak', `Claude peak hours until ${clock(state.peak.end)}`));
+      const asOf = list.find((l) => l.count)?.asOf;
+      if (asOf) rows.append(el('div', 'note muted', `Uses left, as of ${clock(asOf)}. ChatGPT updates these when a page loads.`));
       wrap.append(rows);
       if (state.today?.all > 0) {
         const tt = el('div', 'today muted num', `${short(state.today.all)} tokens today`);
@@ -1316,6 +1324,14 @@
             ? 'display:block;width:100%;box-sizing:border-box;padding:0 14px;'
             : 'display:block;width:100%;flex-basis:100%;grid-column:1/-1;order:999;box-sizing:border-box;';
           if (inline) box2.after(host); else box2.append(host);
+        }
+        // Below the box: line up with it, whatever width the column around it has.
+        if (inline && host.parentElement) {
+          const br = box2.getBoundingClientRect(), pr = host.parentElement.getBoundingClientRect();
+          const pad = parseFloat(getComputedStyle(host.parentElement).paddingLeft) || 0;
+          const w = `${Math.round(br.width)}px`, ml = `${Math.max(0, Math.round(br.left - pr.left - pad))}px`;
+          if (host.style.width !== w) host.style.width = w;
+          if (host.style.marginLeft !== ml) { host.style.marginLeft = ml; host.style.alignSelf = 'flex-start'; }
         }
         wrap.dataset.theme = darkAt(host) ? 'dark' : 'light';
         wrap.replaceChildren(barContent());

@@ -104,7 +104,14 @@ export function limitGroups(st) {
   const cx = st.agents?.codex;
   if (cx?.main) {
     const g = { provider: 'codex', name: 'Codex', rows: [], message: null, source: cx.source, checkedAt: cx.at };
-    const winLabel = (w, fb) => (!w?.windowMinutes ? fb : w.windowMinutes <= 600 ? `${Math.round(w.windowMinutes / 60)}-hour limit` : w.windowMinutes >= 10000 ? 'Weekly limit' : `${Math.round(w.windowMinutes / 1440)}-day limit`);
+    const winLabel = (w, fb) => {
+      const m = w?.windowMinutes;
+      if (!m) return fb;
+      if (m <= 48 * 60) return `${Math.round(m / 60)}-hour limit`;
+      if (m >= 7 * 1440 - 60 && m <= 7 * 1440 + 60) return 'Weekly limit';
+      if (m >= 28 * 1440 && m <= 31 * 1440) return 'Monthly limit';
+      return `${Math.round(m / 1440)}-day limit`;
+    };
     for (const snap of [cx.main, ...(cx.extra || [])]) {
       for (const [k, w0] of [['primary', snap.primary], ['secondary', snap.secondary]]) {
         if (!w0) continue;
@@ -130,14 +137,17 @@ export function limitGroups(st) {
   if (st.enabled.includes('chatgpt')) {
     const g = { provider: 'chatgpt', name: 'ChatGPT', rows: [], message: null };
     const items = (st.chatgpt?.items || []).filter((i) => !i.resetsAt || i.resetsAt > now);
+    // ChatGPT reports how many uses are left of each feature, not the total, so these rows have no bar.
     for (const i of items) {
+      const out = i.state === 'blocked' || i.remaining === 0;
       g.rows.push({
-        key: i.label, name: i.label, value: i.state === 'blocked' ? 'Limit reached' : `${i.remaining ?? '–'} left`,
-        percent: i.state === 'blocked' ? 100 : 50, level: i.state === 'blocked' ? 'danger' : 'ok', pace: i.state === 'blocked' ? 'done' : null,
-        resetText: i.resetsAt ? `Available ${clock(i.resetsAt, now)}` : '',
+        key: i.key || i.label, name: i.label, value: i.state === 'blocked' ? 'Limit reached' : `${i.remaining ?? '–'} left`,
+        percent: i.state === 'blocked' ? 100 : null, level: out ? 'danger' : i.remaining === 1 ? 'warn' : 'ok', pace: out ? 'done' : null,
+        resetText: i.resetsAt ? `${out ? 'Available' : 'Resets'} ${clock(i.resetsAt, now)}` : '',
       });
     }
-    if (!g.rows.length) g.message = 'No limit warnings. ChatGPT only reports a limit once you are close to it.';
+    if (g.rows.length && st.chatgpt?.at) g.note = `From chatgpt.com, ${agoShort(st.chatgpt.at, now)}. Updates when a ChatGPT page loads.`;
+    if (!g.rows.length) g.message = 'Open chatgpt.com once to see what is left of Thinking, images, uploads and deep research.';
     groups.push(g);
   }
   return groups;
