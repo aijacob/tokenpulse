@@ -66,6 +66,8 @@ const BANNED = [
 const STATUS_HOSTS = ['status.claude.com', 'status.openai.com'];
 const STATUS_FILES = ['src/background/status.js', 'src/options/options.js'];
 const CITE_HOSTS = ['x.com', 'www.anthropic.com', 'support.claude.com'];
+// A plain link for people to open (the companion download), never fetched by TokenPulse.
+const LINK_HOSTS = { 'github.com': 'src/options/options.js' };
 let clean = true;
 for (const f of files) {
   const src = readFileSync(f, 'utf8');
@@ -79,7 +81,7 @@ for (const f of files) {
     const statusOk = STATUS_HOSTS.includes(host) && STATUS_FILES.includes(rel.replace(/\\/g, '/'));
     // Peak-hours facts cite their sources as links people can open; nothing ever fetches them
     // (the fetch check below still allows network code only in net.js, status.js and content.js).
-    const citeOk = CITE_HOSTS.includes(host) && rel.replace(/\\/g, '/') === 'src/lib/peak.js';
+    const citeOk = (CITE_HOSTS.includes(host) && rel.replace(/\\/g, '/') === 'src/lib/peak.js') || LINK_HOSTS[host] === rel.replace(/\\/g, '/');
     if (!AI_HOSTS.includes(host) && host !== 'www.w3.org' && !statusOk && !citeOk) { fail(`${rel} references ${host}`); clean = false; }
   }
 }
