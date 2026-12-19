@@ -1,101 +1,177 @@
-# TokenPulse: AI Token Monitoring & Analytics
+<p align="center">
+  <img src="docs/banner.jpg" alt="TokenPulse: know your AI limits before you hit them" width="100%">
+</p>
 
-One meter for every AI you use, in the browser and on your computer. TokenPulse shows the real limits Claude, Codex and Grok report, counts the tokens you send and receive on ChatGPT, Gemini, Perplexity, DeepSeek, Le Chat and Copilot, reads exact usage from Claude Code, Codex and Gemini CLI, and tells you whether you're ahead of pace, on track or behind before you hit a wall. Everything stays on your device.
+<p align="center">
+  <a href="https://github.com/aijacob/tokenpulse/actions/workflows/audit.yml"><img src="https://github.com/aijacob/tokenpulse/actions/workflows/audit.yml/badge.svg" alt="Security self-audit"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-3EC6F5" alt="MIT licence"></a>
+  <img src="https://img.shields.io/badge/Chrome-116%2B-8B5CF6" alt="Chrome 116 or later">
+  <img src="https://img.shields.io/badge/Manifest-V3-F062B8" alt="Manifest V3">
+  <img src="https://img.shields.io/badge/servers-none-2E2E2E" alt="No servers">
+</p>
 
-![TokenPulse dashboard](docs/dashboard.png)
+# TokenPulse
+
+**One meter for every AI you use.** TokenPulse is a Chrome extension that shows the real limits Claude, Codex and Grok report, counts the tokens you send and receive on ChatGPT, Gemini and five other chat apps, and reads exact usage from Claude Code, Codex and Gemini CLI on your computer. It tells you whether you're ahead of pace, on track or behind before you hit a wall, and nothing ever leaves your device.
+
+- **Real numbers, not guesses.** Where a site reports its own limit, TokenPulse shows that number.
+- **Pace on every limit.** A tick marks an even pace through each window, so "62% used" also tells you whether that's a problem.
+- **Built like a vault.** No servers, no analytics, no message text stored, and a security self-audit that runs on every push.
+
+## Contents
+
+- [See it](#see-it)
+- [Install](#install)
+- [What it measures](#what-it-measures)
+- [Features](#features)
+- [Coding agents](#coding-agents)
+- [How it compares](#how-it-compares)
+- [Security and privacy](#security-and-privacy)
+- [FAQ](#faq)
+- [For developers](#for-developers)
+
+## See it
+
+![The TokenPulse dashboard in the charcoal theme](docs/dashboard.png)
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/panel.png" alt="The popup in dark and light themes"><br><sub>The popup, also in Chrome's side panel. Your limits as activity rings, with the notch on each ring at an even pace.</sub></td>
+    <td width="50%" valign="top"><img src="docs/pill.png" alt="The pill on claude.ai"><br><sub>The pill on each AI site, in the site's own colours. Click it for details, drag it anywhere.</sub><br><br><img src="docs/agents.png" alt="Coding agents in the dashboard"><br><sub>Claude Code, Codex and Gemini CLI, with what the same work would cost at API prices.</sub></td>
+  </tr>
+</table>
+
+## Install
+
+TokenPulse isn't in the Chrome Web Store yet, so it installs from this repository in about a minute.
+
+1. Click **Code**, then **Download ZIP**, and unzip it. Or `git clone https://github.com/aijacob/tokenpulse`.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and pick the folder that contains `manifest.json`.
+4. In the settings page that opens, turn on the AIs you use. Chrome asks you to allow each site, one at a time.
+5. Pin TokenPulse from the puzzle-piece menu. **Alt+Shift+T** opens it.
+
+Works in Chrome, Edge, Brave, Arc, Vivaldi and other Chromium browsers, version 116 or later. To track Claude Code, Codex or Gemini CLI as well, add the [companion](#coding-agents).
 
 ## What it measures
 
 | AI | Limits | Tokens |
 | --- | --- | --- |
-| Claude | Real 5-hour session, weekly, per-model weekly and extra usage, from claude.ai | Counted |
-| Claude Duet, mobile, desktop, Claude in Chrome, Claude Code | Included in Claude's real numbers, shown as Claude in other apps | Not visible to a browser |
-| Grok | Real queries left per model, from grok.com | Counted |
-| ChatGPT | Shown when ChatGPT reports you are near or at a limit | Counted exactly (same tokenizer) |
-| Gemini | Not published by Google | Counted |
+| **Claude** | Real 5-hour session, weekly, per-model weekly and extra usage, from claude.ai | Counted |
+| Claude in other apps (Duet, mobile, desktop, Chrome) | Included in Claude's real numbers, shown as Claude in other apps | Not visible to a browser |
+| **Grok** | Real queries left per model, from grok.com | Counted |
+| **ChatGPT** | Shown when ChatGPT says you're near or at a limit | Counted exactly (same tokenizer) |
+| **Gemini** | Not published by Google | Counted |
 | Perplexity, DeepSeek, Le Chat, Copilot | Not published | Counted (beta) |
-| Claude Code | Your Claude plan's limits (above); Claude usage while it works is labelled Claude Code | Exact, from its logs, with cache reads and writes |
-| Codex (CLI, IDE, app) | Real 5-hour, weekly and per-model limits from the Codex app, or from Codex on chatgpt.com | Exact, from its logs, with cached input |
-| Gemini CLI | Not published | Exact, from its logs |
+| **Claude Code** | Your Claude plan's limits; usage while it works is labelled Claude Code | Exact, from its logs, with cache reads and writes |
+| **Codex** (CLI, IDE, app) | Real 5-hour, weekly and per-model limits | Exact, from its logs, with cached input |
+| **Gemini CLI** | Not published | Exact, from its logs |
 
-Tokens are counted locally with OpenAI's o200k tokenizer from the text on the page. That's exact for ChatGPT and a close estimate for the others, whose tokenizers aren't public. Files, images, web results and hidden reasoning never appear on the page, so they aren't counted. Where a site reports its own limit, TokenPulse shows that number instead of guessing.
-
-## Coding agents
-
-Claude Code, Codex and Gemini CLI run on your computer, not in a browser tab, so TokenPulse reads them through a small companion program in `companion/`:
-
-1. In TokenPulse settings, under Coding agents, click **Allow**.
-2. In the TokenPulse folder, run `node companion/install.mjs` (Node.js 18 or newer). On Windows use PowerShell.
-3. Click **Check the connection**.
-
-The companion is a Chrome native messaging host. Chrome starts it only when TokenPulse asks, and only TokenPulse may: its manifest lists TokenPulse's fixed extension id and nothing else. It reads only the agents' usage logs (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`, or the folders set by `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `GEMINI_CLI_HOME`), keeps only the numbers, opens no network connections and needs no administrator rights. For Codex's plan limits it starts Codex's own local app server in read-only mode and asks it; Codex uses its own sign-in, which TokenPulse never sees. `node companion/install.mjs --uninstall` removes it.
-
-![Coding agents in the dashboard](docs/agents.png)
+Chat tokens are counted on your device with OpenAI's o200k tokenizer from the text on the page. That's exact for ChatGPT and a close estimate for the others, whose tokenizers aren't public. Files, images, web results and hidden reasoning never appear on the page, so they aren't counted.
 
 ## Features
 
-- **A popup that feels like an instrument.** Your limits sit as animated activity rings on an oscilloscope screen: hover a ring or its label to bring it forward, click to see its details. Tabs for Overview, Limits, Tokens and Agents, and the same view in Chrome's side panel.
-- **The pulse beats with your pace.** The TokenPulse mark in the popup, the dashboard and the pill on each site runs faster as you get further ahead of pace, and settles when you have room to spare.
-- **Everything is hoverable.** Hour-by-hour pulse line, day-by-day bars, the busiest-hours heatmap and coding agent bars all show exact breakdowns on hover or keyboard focus. Click an AI in a chart legend to hide it.
-- **Achievements.** Small badges earned from your own week: Polyglot, Night owl, Early bird, Peak dodger, Cache wizard, Million-token day, budget streaks and Steady hand.
+### Know where you stand
 
-- **Pace on everything.** Each limit has a tick marking an even pace through its window. TokenPulse says whether you're ahead of pace (you'll run out before it resets), on track, or behind pace (room to spare). It does the same for the daily and weekly token budgets you set, measured against your active hours.
-- **Claude peak hours.** On weekdays from 05:00 to 11:00 Pacific time, a Claude 5-hour session drains faster. TokenPulse shows when peak hours are on, shades them on every chart, and alerts you before they start and when they end. The schedule is editable in case Anthropic moves it.
-- **Your own busiest hours.** A weekday-by-hour heatmap of your token use, with Claude's peak hours outlined.
-- **The cost of each Claude reply.** Usage is read just before and after a reply, and the difference is shown on the page.
-- **Pill on the page.** A small bar on each AI site showing its limits, your pace, tokens in this chat and how full the conversation is, today's total, and peak hours. Drag it anywhere, click it for details.
-- **What your coding agents would cost on the API.** Claude Code, Codex and Gemini CLI usage priced at each maker's API list price, per model and per range, so you can see what your plan is worth. Prices are built in and editable, and you can add any model.
-- **Use it or lose it.** An alert when a Claude or Codex weekly limit is about to reset with much of it still unused.
-- **Plan detection.** Your Claude plan (Free, Pro, Max, Team, Enterprise) and Codex plan shown beside their limits.
-- **Service status, opt-in.** Reads the public summaries on status.claude.com and status.openai.com, shows them beside your limits, and can alert you to an outage.
-- **Limits over time.** A week of Claude and Codex limit readings as hoverable charts, with resets drawn as clean drops and Claude's peak hours shaded.
-- **Popup, side panel and dashboard.** The same view in the toolbar popup or Chrome's side panel, plus a full dashboard with tokens per day, by AI, heaviest chats and Claude's limit history.
-- **Alerts.** At the thresholds you pick, when a limit runs ahead of pace, when a nearly used limit resets, when a weekly limit is about to reset unused, when you go ahead of pace on a budget, around peak hours, and on service outages if you turn status on. Quiet hours hold them back.
-- **A badge that takes turns.** Show one limit in the toolbar badge, or let it cycle through every limit you have: S for the Claude session, W for the week, C and CW for Codex, G for Grok.
-- **Light and dark.** A paper-white light theme and a charcoal dark theme, or follow the system. Switch from the button in the popup and dashboard headers; the pill on each site matches that site's own colours and font, and follows it when you switch the site between light and dark (or uses TokenPulse's theme, if you prefer).
-- **Customisable.** Theme, accent, density, number format, which panel sections show and in what order, everything in the pill, what the toolbar badge shows, budgets, active hours, alert thresholds, peak schedule, history length and check interval.
-- **Privacy mode.** Hide chat titles and project names while you share your screen.
+- **Pace on everything.** Ahead of pace means you'll run out before the reset, behind pace means room to spare. The same goes for daily and weekly token budgets you set, measured against your active hours.
+- **Forecasts.** From your recent burn rate: "at this rate you hit the limit around 8:30 PM, 2 h before it resets."
+- **Claude peak hours.** On weekdays from 05:00 to 11:00 Pacific time a Claude session drains faster. TokenPulse shows when they're on, shades them on every chart and warns you before they start. The schedule is editable.
+- **Plan detection.** Your Claude plan (Free, Pro, Max, Team, Enterprise) and Codex plan beside their limits.
+- **The cost of each Claude reply.** Usage is read just before and after a reply, and the difference appears on the page.
+- **How full the chat is.** The pill shows each conversation's tokens as a share of the app's context, and turns amber near the end.
+
+### See your usage
+
+- **A popup that feels like an instrument.** Activity rings on an oscilloscope screen, tabs for Overview, Limits, Tokens and Agents, and the same view in the side panel.
+- **A full dashboard.** Tokens per day, your busiest hours as a heatmap, heaviest chats, a breakdown by AI, coding agents by day, model and project, and a week of Claude and Codex limits as hoverable charts.
+- **What your coding agents would cost on the API.** Claude Code, Codex and Gemini CLI usage priced per model at each maker's list price, so you can see what your plan is worth. Prices are editable and you can add any model.
+- **Achievements.** Small badges from your own week: Polyglot, Night owl, Early bird, Peak dodger, Cache wizard, Million-token day, budget streaks and Steady hand.
+
+### Get told in time
+
+- **Alerts** at the thresholds you choose, when a limit runs ahead of pace, when a nearly used limit resets, around peak hours, and on outages if you turn service status on. Quiet hours hold them back.
+- **Use it or lose it.** A reminder when a Claude or Codex weekly limit is about to reset with most of it unused.
+- **A badge that takes turns.** Show one limit on the toolbar icon, or cycle through them all: S for the Claude session, W for the week, C and CW for Codex, G for Grok.
 - **Daily recap.** An optional evening notification with the day's tokens and where your Claude week stands.
-- **Shortcut.** Alt+Shift+T opens TokenPulse.
-- **Export and backup.** Tokens from chats and coding agents as CSV, everything as JSON, and your settings to a file you can load in another browser.
 
-![Popup and side panel](docs/panel.png)
+### Make it yours
 
-![The pill on claude.ai](docs/pill.png)
+- **Light and charcoal dark themes**, or follow the system, switchable from the popup and dashboard headers.
+- **A pill that blends in.** It takes each AI site's own colours and font, and follows the site between light and dark.
+- **Customise almost everything:** accent, density, number format, panel sections and their order, what the pill and badge show, budgets, active hours, thresholds, the peak schedule and history length.
+- **Privacy mode** hides chat titles and project names while you share your screen.
+- **Export and backup.** Tokens as CSV, everything as JSON, and your settings as a file to load in another browser.
 
-## Security
+## Coding agents
 
-TokenPulse is built so that a hostile web page, another extension or a stolen laptop profile gets as little as possible. See [SECURITY.md](SECURITY.md) for the full threat model.
+Claude Code, Codex and Gemini CLI run on your computer, not in a browser tab, so TokenPulse reads them through a small companion program in `companion/`.
 
-- **No access until you grant it.** At install TokenPulse can't touch any website. You turn on each AI one at a time and Chrome asks you to allow that one site. It never asks for all sites, tabs, cookies, history or web requests.
-- **Talks only to the AI sites you turned on.** There's no TokenPulse server, no analytics and no third-party code. Requests to AI sites are limited to an allow list of read-only usage endpoints, checked in two places.
-- **Never keeps your messages.** Message text is counted in memory and dropped. Only token counts are stored, plus a keyed HMAC so a message isn't counted twice. The key is generated in your browser and can't be exported.
-- **Storage pages can't reach.** History lives in IndexedDB on the extension's own origin, which web pages and content scripts can't open. TokenPulse doesn't use `chrome.storage` at all.
-- **No sign-in tokens.** It never reads cookies, passwords or ChatGPT's access token. ChatGPT and Grok limits are read from the responses those sites already fetch for themselves.
-- **Locked-down pages.** Every extension page enforces a strict CSP with Trusted Types, so text from a website, like a chat title, can never become markup or code. The interface is built with DOM APIs only.
-- **Every message is checked.** The service worker accepts messages only from TokenPulse, only from the top frame of a tab on an enabled site, and only in an exact shape with size limits.
-- **A companion that can't phone home.** The coding-agent companion has no network code at all, reads only the agents' log folders, and answers only TokenPulse.
-- **No Incognito, no external messaging, no exposed files.**
+1. In TokenPulse settings, under **Coding agents**, click **Allow**.
+2. In the TokenPulse folder, run `node companion/install.mjs` (Node.js 18 or newer; on Windows, use PowerShell).
+3. Click **Check the connection**.
 
-Run the self-audit yourself:
+The companion is a Chrome native messaging host. Chrome starts it only when TokenPulse asks, and only TokenPulse may: its manifest names TokenPulse's extension ID and nothing else. It reads only the agents' usage logs (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`, or the folders set by `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `GEMINI_CLI_HOME`), keeps only the numbers, opens no network connections and needs no administrator rights. For Codex's plan limits it asks Codex's own local app server in read-only mode; Codex keeps its own sign-in. `node companion/install.mjs --uninstall` removes it.
+
+## How it compares
+
+TokenPulse learned from several good tools. Its focus is the chat apps you use in the browser, with your coding agents alongside, and pace on every limit. If you live in the terminal, ccusage and CodexBar cover more agents.
+
+| | TokenPulse | Claude Usage Tracker | ccusage | CodexBar |
+| --- | --- | --- | --- | --- |
+| Runs as | Browser extension, plus optional companion | Browser extension | Command line | Menu bar app (macOS), desktop app and CLI (Linux) |
+| Chat apps in the browser | Claude, ChatGPT, Gemini, Grok and four more | Claude | No | No |
+| Coding agents | Claude Code, Codex, Gemini CLI | No | Claude Code, Codex, Gemini CLI and many more | Codex, Claude and many more providers |
+| Pace against each limit | Yes, with peak hours | No | 5-hour block view | Burndown with an even-use guide |
+| API cost estimates | Coding agents | No | Yes | Yes |
+
+Based on each project's public description in December 2026. If something here is out of date, please open an issue.
+
+## Security and privacy
+
+TokenPulse is built so that a hostile web page, another extension or a copied browser profile gets as little as possible. [SECURITY.md](SECURITY.md) has the full threat model and [PRIVACY.md](PRIVACY.md) the plain-language policy.
+
+- **No access until you grant it.** At install TokenPulse can't touch any website. You turn on each AI one at a time. It never asks for all sites, tabs, cookies, history or web requests.
+- **No servers.** No TokenPulse backend, no analytics and no third-party code. Requests go only to an allow list of read-only usage endpoints on the sites you turned on, checked in two places.
+- **Your messages are never stored.** Text is counted in memory and dropped. Only counts are kept, plus a keyed hash so a message isn't counted twice; the key is generated in your browser and can't be exported.
+- **Storage web pages can't reach.** History lives in IndexedDB on the extension's own origin. TokenPulse doesn't use `chrome.storage` at all.
+- **No sign-in tokens.** It never reads cookies, passwords or access tokens.
+- **Locked-down pages.** A strict Content Security Policy with Trusted Types on every extension page, so text from a website can never become markup or code.
+- **Every message checked** for sender, frame, site, exact shape and size.
+- **A companion that can't phone home.** It has no network code at all, reads only the agents' log folders and answers only TokenPulse.
+
+Run the self-audit yourself with `node scripts/audit.mjs`. It fails if the manifest asks for more than it needs, if any code writes HTML from strings or evaluates code, if anything reaches a host that isn't an AI site or one of the two opt-in status pages, if the companion contains network code, or if the bundled tokenizer doesn't match its pinned hash.
+
+## FAQ
+
+**Is this made by Anthropic, OpenAI or Google?**
+No. TokenPulse is an independent open-source project and isn't affiliated with any AI company.
+
+**Does it read my conversations?**
+It reads the text of finished messages on the page to count tokens, the same text you can see, and drops it right away. Only the numbers are saved, in your browser.
+
+**Why are some counts estimates?**
+Only OpenAI publishes the tokenizer its chat app uses. For the others TokenPulse uses the same tokenizer as a close stand-in, and wherever a site reports its own limit, TokenPulse shows that instead.
+
+**Will it slow down the AI sites?**
+No. It reads the page about once a second, only re-reads the newest messages on long chats, and does nothing on sites you haven't turned on.
+
+**Firefox or Safari?**
+Not yet. Firefox needs a small port and Safari needs an Apple app wrapper. Open an issue if you'd use either.
+
+**Something stopped working.**
+TokenPulse relies on how these sites work today, which can change without notice. Please [open an issue](https://github.com/aijacob/tokenpulse/issues) with the site and what you see.
+
+## For developers
+
+There's no build step: edit the files and reload the extension.
 
 ```
-node scripts/audit.mjs
+node scripts/audit.mjs        # security self-audit, also run in CI
+node tests/e2e.cjs out/       # whole extension in Chromium against mocked AI sites
+node tests/site-theme.cjs out/  # the pill following a site from dark to light
 ```
 
-It fails if the manifest asks for more than it needs, if any source writes HTML from strings or evaluates code, if any code reaches a host that isn't an AI site, if the companion contains network code or answers anyone but TokenPulse, or if the vendored tokenizer doesn't match its pinned hash. It runs in CI on every push.
-
-## Install
-
-1. Download the latest release zip and unzip it.
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and pick the folder that contains `manifest.json`.
-4. In the settings page that opens, turn on the AIs you use.
-5. Pin TokenPulse from the puzzle-piece menu.
-
-Works in Chrome, Edge, Brave, Arc and other Chromium browsers, version 116 or later.
-
-## How it works
+With `TP_FAKE_HOME` set, the end-to-end test also connects the real companion to fake Claude Code, Codex and Gemini CLI logs (see `tests/fake-agents.mjs`).
 
 ```
 AI site tab                                         TokenPulse service worker
@@ -109,34 +185,33 @@ adapters.js + content.js                   ├──────▶ db.js       
   once to be counted, draws the pill   ◀──── pill state
 ```
 
-No build step. Edit the files and reload the extension. `tests/e2e.cjs` runs the whole extension in Chromium against mocked AI sites; with `TP_FAKE_HOME` set it also connects the real companion to fake Claude Code, Codex and Gemini CLI logs (see `tests/fake-agents.mjs`).
-
-## Project layout
+<details>
+<summary>Project layout</summary>
 
 ```
 manifest.json
-src/background/   service worker: main, validate, net, db, claude, quotas, tokens, notify
+src/background/   service worker: main, validate, net, db, claude, quotas, tokens, agents, status, notify
 src/content/      page-hook (page world), adapters and content (isolated world, the pill)
 src/ui/           popup and side panel, shared components and view model
 src/dashboard/    full dashboard
 src/options/      settings
-src/lib/          shared logic: usage parsing, pace, peak hours, settings, providers, DOM builder
-images/           bundled photographs (WebP, about 100 KB together)
+src/lib/          usage parsing, pace, peak hours, prices, settings, providers, DOM builder
+images/           bundled photographs (WebP)
 vendor/o200k.js   gpt-tokenizer 4.1.2, o200k_base, bundled (MIT)
 fonts/            Archivo variable (SIL OFL 1.1)
 companion/        native messaging host for Claude Code, Codex and Gemini CLI, and its installer
 scripts/audit.mjs security self-audit
-tests/            end-to-end test against mocked sites, fake agent logs and a stand-in Codex
+tests/            end-to-end tests, fake agent logs and a stand-in Codex
 ```
 
-## Images
+</details>
 
-The photographs in `images/` (the oscilloscope, the trace close-up and the desk) were generated for TokenPulse with Higgsfield and are bundled with the extension, so nothing is loaded from the web.
+Pull requests are welcome. Please run the self-audit and the end-to-end test before opening one, and keep the extension free of network code outside `src/background/net.js` and `src/content/content.js`.
 
-## Not affiliated
+## Credits
 
-TokenPulse is an independent open-source project. It isn't made by, endorsed by or affiliated with Anthropic, OpenAI, Google, xAI, Perplexity, DeepSeek, Mistral or Microsoft. The log formats it reads were learned from the open-source projects ccusage and CodexBar. Product names are trademarks of their owners. TokenPulse relies on how these sites work today, which can change without notice; when one does, please open an issue.
+The log formats TokenPulse reads were learned from the open-source projects [ccusage](https://github.com/ryoppippi/ccusage) and [CodexBar](https://github.com/steipete/CodexBar). The photographs in `images/` were generated for TokenPulse with Higgsfield and ship with the extension, so nothing is loaded from the web. Product names are trademarks of their owners.
 
 ## Licence
 
-MIT, by Athul Iyju Jacob. Archivo is licensed under the SIL Open Font License 1.1 (`fonts/OFL.txt`). gpt-tokenizer is MIT (`vendor/gpt-tokenizer.LICENSE`).
+MIT, by [Athul Iyju Jacob](https://github.com/aijacob). Archivo is licensed under the SIL Open Font License 1.1 (`fonts/OFL.txt`). gpt-tokenizer is MIT (`vendor/gpt-tokenizer.LICENSE`).
