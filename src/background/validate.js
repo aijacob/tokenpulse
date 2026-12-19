@@ -31,6 +31,8 @@ const FROM_PAGE = {
     text: str(MAX_TEXT), ordinal: num(0, 100000), activity: bool, replaces: opt(num(0, 1e9)),
   },
   'tok:context': { chatId: opt(re(CHAT_ID)), title: opt(str(200)), tokens: num(0, 1e9), messages: num(0, 1e6) },
+  'hr:context': { orgId: opt(re(UUID)), conversationId: re(UUID) },
+  'tok:draft': { text: str(MAX_TEXT) },
   'grok:limits': { model: re(MODEL), kind: opt(re(MODEL)), data: obj },
   'grok:model': { model: re(MODEL) },
   'chatgpt:init': { data: obj },

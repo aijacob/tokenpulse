@@ -63,6 +63,7 @@ export async function loadOrgs(force = false) {
 // Only values claude.ai is known to send are named; anything else shows no plan rather than a guess.
 // Max 20x was renamed Ultra (support.claude.com/en/articles/17728952).
 function planOf(o) {
+  if (typeof o.plan_display_name === 'string' && /^[\w .+-]{2,30}$/.test(o.plan_display_name.trim())) return o.plan_display_name.trim();
   const caps = Array.isArray(o.capabilities) ? o.capabilities.map(String) : [];
   const tier = typeof o.rate_limit_tier === 'string' ? o.rate_limit_tier : '';
   if (caps.includes('claude_max')) {

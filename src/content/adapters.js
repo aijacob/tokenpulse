@@ -23,7 +23,8 @@
     for (const s of sels) { const el = node.querySelector(s); if (el) return el; }
     return node;
   };
-  const text = (el) => (el?.textContent || '').slice(0, 400000);
+  // textContent for counting (no layout work); innerText keeps line breaks for exports.
+  const text = (el, rich) => ((rich ? el?.innerText : el?.textContent) || '').slice(0, 400000);
   const pathId = (re) => () => (location.pathname.match(re) || [])[1] || null;
   const titleFrom = (suffix) => () => {
     const t = document.title.replace(suffix, '').trim();
@@ -103,7 +104,7 @@
         ...all('.font-claude-response, .font-claude-message, [data-testid="assistant-message"]', 'assistant'),
       ],
       streaming: (node) => !!node.closest('[data-is-streaming="true"]'),
-      text: (node) => text(node),
+      text: (node, rich) => text(node, rich),
     },
     chatgpt: {
       chatId: pathId(/\/c\/([A-Za-z0-9-]{8,})/),
@@ -115,7 +116,7 @@
         ...all('[data-response-body], [data-message-author-role="assistant"]', 'assistant'),
       ],
       streaming: (node) => !!node.querySelector('.result-streaming') || !!document.querySelector('[data-testid="stop-button"], button[aria-label*="Stop" i]'),
-      text: (node) => text(firstMatch(node, ['.markdown', '.whitespace-pre-wrap'])),
+      text: (node, rich) => text(firstMatch(node, ['.markdown', '.whitespace-pre-wrap']), rich),
     },
     gemini: {
       chatId: pathId(/\/app\/([A-Za-z0-9_-]{6,})/),
@@ -123,7 +124,7 @@
       title: titleFrom(/\s*[-–|]\s*Gemini\s*$/i),
       messages: () => [...all('user-query', 'user'), ...all('model-response', 'assistant')],
       streaming: () => !!document.querySelector('button[aria-label*="Stop" i]'),
-      text: (node) => text(node.tagName === 'MODEL-RESPONSE' ? firstMatch(node, ['message-content']) : firstMatch(node, ['.query-text', '.query-content'])),
+      text: (node, rich) => text(node.tagName === 'MODEL-RESPONSE' ? firstMatch(node, ['message-content']) : firstMatch(node, ['.query-text', '.query-content']), rich),
     },
     grok: {
       chatId: () => (location.pathname.match(/\/c\/([A-Za-z0-9_-]{6,})/) || [])[1] || new URLSearchParams(location.search).get('chat') || null,
@@ -137,7 +138,7 @@
         }));
       },
       streaming: () => !!document.querySelector('button[aria-label*="Stop" i]'),
-      text: (node) => text(node),
+      text: (node, rich) => text(node, rich),
     },
     perplexity: {
       chatId: pathId(/\/search\/([A-Za-z0-9._-]{6,})/),
@@ -148,7 +149,7 @@
         ...all('div[id^="markdown-content"], .prose', 'assistant'),
       ],
       streaming: () => !!document.querySelector('button[aria-label*="Stop" i]'),
-      text: (node) => text(node),
+      text: (node, rich) => text(node, rich),
     },
     deepseek: {
       chatId: pathId(/\/s\/([A-Za-z0-9-]{6,})/),
@@ -158,7 +159,7 @@
         node, role: node.querySelector('.ds-markdown') ? 'assistant' : 'user',
       })),
       streaming: () => !!document.querySelector('[class*="stop"]'),
-      text: (node) => text(firstMatch(node, ['.ds-markdown'])),
+      text: (node, rich) => text(firstMatch(node, ['.ds-markdown']), rich),
     },
     mistral: {
       chatId: pathId(/\/chat\/([A-Za-z0-9-]{6,})/),
@@ -166,7 +167,7 @@
       title: titleFrom(/\s*[-–|]\s*Le Chat.*$/i),
       messages: () => generic(),
       streaming: () => !!document.querySelector('button[aria-label*="Stop" i]'),
-      text: (node) => text(node),
+      text: (node, rich) => text(node, rich),
     },
     copilot: {
       chatId: pathId(/\/chats\/([A-Za-z0-9_-]{6,})/),
@@ -177,7 +178,7 @@
         return tagged.length ? tagged : generic();
       },
       streaming: () => !!document.querySelector('button[aria-label*="Stop" i]'),
-      text: (node) => text(node),
+      text: (node, rich) => text(node, rich),
     },
   };
 

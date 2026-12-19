@@ -178,7 +178,14 @@ export function windowElapsed(w, now = Date.now()) {
   return Math.min(100, Math.max(0, (1 - (w.resetsAt - now) / (w.windowMinutes * 60000)) * 100));
 }
 
-const winName = (w, fallback) => (!w?.windowMinutes ? fallback : w.windowMinutes <= 600 ? `${Math.round(w.windowMinutes / 60)}-hour limit` : w.windowMinutes >= 10000 ? 'weekly limit' : `${Math.round(w.windowMinutes / 1440)}-day limit`);
+const winName = (w, fallback) => {
+  const m = w?.windowMinutes;
+  if (!m) return fallback;
+  if (m <= 48 * 60) return `${Math.round(m / 60)}-hour limit`;
+  if (m >= 7 * 1440 - 60 && m <= 7 * 1440 + 60) return 'weekly limit';
+  if (m >= 28 * 1440 && m <= 31 * 1440) return 'monthly limit';
+  return `${Math.round(m / 1440)}-day limit`;
+};
 const clock = (t) => new Date(t).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
 async function notifyCodex(prev, cur, s) {

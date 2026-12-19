@@ -8,6 +8,9 @@ import * as status from './status.js';
 import { countMessage, setContext, prune, totalsFor, sum, localDay } from './tokens.js';
 import { fire } from './notify.js';
 import { vet } from './validate.js';
+import { claudeContext } from './context.js';
+import { countTokens } from '../../vendor/o200k.js';
+import { priceFor } from '../lib/prices.js';
 import { normalize } from '../lib/settings.js';
 import { PROVIDERS, byId } from '../lib/providers.js';
 import { primaryLimit, findLimit, elapsedPct, level, burnRate, projectFull, HOUR, WEEK } from '../lib/usage.js';
@@ -135,7 +138,7 @@ function round(n) { return Math.round(n * 10) / 10; }
 // What the pill on one site shows. Computed here so the content script needs no logic or storage.
 async function pillState(provider) {
   const s = await getSettings();
-  const state = { provider, longChatAt: s.notify.longChat.on ? s.notify.longChat.at : null, pill: { ...s.pill }, theme: s.theme, numbers: s.numbers, limits: [], peak: null, today: null, budget: null, context: byId(provider)?.context || null };
+  const state = { provider, privacy: s.privacy, longChatAt: s.notify.longChat.on ? s.notify.longChat.at : null, pill: { ...s.pill }, theme: s.theme, numbers: s.numbers, limits: [], peak: null, today: null, budget: null, context: byId(provider)?.context || null };
   const now = Date.now();
 
   if (provider === 'claude') {
@@ -170,6 +173,15 @@ async function pillState(provider) {
       } else state.session = { percent: round(ses.percent), resetsAt: ses.resetsAt, ratePerHour: rate, fullAt: full?.beforeReset ? full.at : null, tokens: null, since: null };
       const last = [...(c.turns || [])].reverse().find((t) => t.measured && Number.isFinite(t.session));
       if (last) state.session.lastReply = { session: last.session, weekly: last.weekly, at: last.t };
+      // Replies left: what is left of the session divided by what your recent replies in this
+      // session cost. Only replies TokenPulse saw start and end count, and at least two are needed.
+      if (start) {
+        const recent = (c.turns || []).filter((t) => t.measured && t.t >= start && t.session > 0).slice(-8);
+        if (recent.length >= 2 && ses.percent < 100) {
+          const avg = recent.reduce((a, t) => a + t.session, 0) / recent.length;
+          state.session.repliesLeft = { n: Math.max(0, Math.floor((100 - ses.percent) / avg)), avg: round(avg), from: recent.length };
+        }
+      }
     }
     // Every limit, for the bar in the message box and the section in the left panel.
     const sp = u?.pace?.state ? { heads_up: 'ahead', limit_hit: 'done', on_track: 'ontrack' }[u.pace.state] : null;
@@ -249,11 +261,13 @@ function weeklyLimit(u) {
 
 let rotateAt = 0;
 
-// "5-hour" or "weekly", from the window length Codex itself reports, never assumed.
+// "5-hour", "weekly" or "monthly", from the window length Codex itself reports, never assumed.
 function codexWindow(w) {
   const m = w?.windowMinutes || 0;
   if (m >= 7 * 1440 - 60 && m <= 7 * 1440 + 60) return 'weekly';
-  if (m >= 60) return `${Math.round(m / 60)}-hour`;
+  if (m >= 28 * 1440 && m <= 31 * 1440) return 'monthly';
+  if (m > 0 && m <= 48 * 60) return `${Math.round(m / 60)}-hour`;
+  if (m > 48 * 60) return `${Math.round(m / 1440)}-day`;
   return 'limit';
 }
 
@@ -368,7 +382,7 @@ async function checkLeftover() {
   }
   const cx = await db.get('agents:codex');
   const cw = cx?.main?.secondary;
-  if (cw?.resetsAt && (cw.windowMinutes || 0) >= 24 * 60) items.push({ id: 'codex-weekly', name: 'Codex weekly limit', percent: cw.usedPercent, resetsAt: cw.resetsAt });
+  if (cw?.resetsAt && (cw.windowMinutes || 0) >= 24 * 60) items.push({ id: 'codex-weekly', name: `Codex ${codexWindow(cw)} limit`, percent: cw.usedPercent, resetsAt: cw.resetsAt });
   for (const it of items) {
     const left = it.resetsAt - now;
     if (left <= 0 || left > L.hours * HOUR || it.percent >= L.below) continue;
@@ -552,6 +566,33 @@ async function handlePage(msg, v, sender) {
       }
       return { ok: true };
     }
+    case 'hr:context': {
+      if (!s.pill.fullContext) return { ok: true, context: null };
+      const org = await claude.resolveOrg(msg.orgId);
+      if (!org) return { ok: false };
+      const plan = (await claude.snapshot()).orgs.find((o) => o.id === org)?.plan || null;
+      const ctx = await claudeContext(org, msg.conversationId, plan).catch((e) => { noteError('context', e); return null; });
+      if (!ctx) return { ok: true, context: null };
+      // What the next turn would cost through the API: the whole context as input, at list price,
+      // and the same when it is still in the prompt cache (cache reads cost a tenth of input).
+      const price = ctx.modelId ? priceFor(ctx.modelId, s.cost.prices) : null;
+      const api = price ? { fresh: (ctx.total * price.in) / 1e6, cached: (ctx.total * price.cacheRead) / 1e6, custom: price.custom } : null;
+      const L = s.notify.longChat;
+      if (L.on && ctx.total >= L.at) {
+        const step = ctx.total >= L.at * 2 ? 2 : 1;
+        await fire(s, `longchat|claude|${msg.conversationId}|${step}`,
+          `${step === 2 ? 'Very long' : 'Long'} Claude chat: about ${Math.round(ctx.total / 1000).toLocaleString()}k tokens`,
+          'Claude reads all of it again on every reply, including files, tool results and project knowledge, so long chats use your limits faster. A new chat that starts with a short summary goes further.');
+      }
+      if (L.on && ctx.window && ctx.total >= ctx.window * 0.75) {
+        await fire(s, `ctxwin|claude|${msg.conversationId}`,
+          `This Claude chat is ${Math.round(ctx.percent)}% of the ${ctx.model || 'model'} context window`,
+          'Near the limit, claude.ai summarizes earlier messages on paid plans with code execution on, and details from early in the chat can be lost. Starting a new chat keeps them.');
+      }
+      return { ok: true, context: { ...ctx, api, currency: s.cost.currency, showCost: s.cost.show } };
+    }
+    case 'tok:draft':
+      return { ok: true, tokens: msg.text ? countTokens(msg.text) : 0 };
     case 'grok:limits':
       await recordGrok(msg.model, msg.kind, msg.data, s);
       await noteGrokModel(msg.model);

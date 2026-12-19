@@ -52,10 +52,14 @@ export function costOf(model, t, custom = []) {
   return ((t.in || 0) * p.in + (t.out || 0) * p.out + (t.cacheRead || 0) * p.cacheRead + (t.cacheWrite || 0) * p.cacheWrite) / 1e6;
 }
 
-export function dollars(n) {
+// Format a US dollar amount, or convert it at the rate set in settings ({ code, rate }).
+export function dollars(n, currency) {
   if (n == null || !Number.isFinite(n)) return '–';
-  if (n === 0) return '$0';
-  if (n < 0.01) return '<$0.01';
-  if (n < 100) return `$${n.toFixed(2)}`;
-  return `$${Math.round(n).toLocaleString('en-US')}`;
+  const code = currency?.code && currency.code !== 'USD' ? currency.code : 'USD';
+  const v = code === 'USD' ? n : n * (currency.rate || 1);
+  const f = (x, digits) => new Intl.NumberFormat('en-US', { style: 'currency', currency: code, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(x);
+  if (v === 0) return f(0, 0);
+  if (v < 0.01) return `<${f(0.01, 2)}`;
+  if (v < 100) return f(v, 2);
+  return f(Math.round(v), 0);
 }
