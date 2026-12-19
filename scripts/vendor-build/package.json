@@ -1,0 +1,9 @@
+{
+  "name": "tokenpulse-vendor-build",
+  "private": true,
+  "description": "Rebuilds vendor/o200k.js from gpt-tokenizer",
+  "dependencies": {
+    "esbuild": "0.24.0",
+    "gpt-tokenizer": "4.1.2"
+  }
+}
