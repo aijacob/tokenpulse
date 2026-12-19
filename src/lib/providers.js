@@ -66,6 +66,30 @@ export function providerForUrl(url) {
   return PROVIDERS.find((p) => p.hosts.includes(host)) || null;
 }
 
+// The address of one chat, from the id TokenPulse stores for it.
+export const chatUrl = (provider, chatId) => {
+  if (!chatId || !/^[A-Za-z0-9_-]{1,128}$/.test(chatId)) return null;
+  switch (provider) {
+    case 'claude': return `https://claude.ai/chat/${chatId}`;
+    case 'chatgpt': return `https://chatgpt.com/c/${chatId}`;
+    case 'gemini': return `https://gemini.google.com/app/${chatId}`;
+    case 'grok': return `https://grok.com/c/${chatId}`;
+    case 'perplexity': return `https://www.perplexity.ai/search/${chatId}`;
+    case 'deepseek': return `https://chat.deepseek.com/a/chat/s/${chatId}`;
+    case 'mistral': return `https://chat.mistral.ai/chat/${chatId}`;
+    case 'copilot': return `https://copilot.microsoft.com/chats/${chatId}`;
+    default: return null;
+  }
+};
+
+// Where a new, empty chat starts on each site.
+const NEW_CHAT = {
+  claude: 'https://claude.ai/new', chatgpt: 'https://chatgpt.com/', gemini: 'https://gemini.google.com/app',
+  grok: 'https://grok.com/', perplexity: 'https://www.perplexity.ai/', deepseek: 'https://chat.deepseek.com/',
+  mistral: 'https://chat.mistral.ai/chat', copilot: 'https://copilot.microsoft.com/',
+};
+export const newChatUrl = (provider) => NEW_CHAT[provider] || null;
+
 export function originsFor(id) {
   return byId(id)?.matches || [];
 }

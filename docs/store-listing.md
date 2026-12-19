@@ -26,7 +26,8 @@ On every AI site
 • A token meter at the top of each chat: the chat's size, how much the AI has re-read so far, and, on Claude, your 5-hour session with its pace, forecast and replies left. It flags long chats and can notify you when one passes the size you choose.
 • On Claude, everything Claude reads each turn, not just the text on the page: files, images, tool results, earlier thinking and project knowledge, against the model's context window, with a warning at 75%.
 • A draft counter in the message box, and what the next turn would cost at API prices.
-• Copy or download any chat as Markdown, and hand off a long chat to a new one from a short summary.
+• Copy or download any chat as Markdown, or download a hand-off file. Both work even after you run out of usage.
+• Continue a chat in ChatGPT, Grok, Claude or Gemini in one click, from the page or the dashboard.
 
 Pace and forecasts
 • Ahead of pace means you'll run out before the reset; behind pace means room to spare.

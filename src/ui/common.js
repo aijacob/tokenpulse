@@ -160,20 +160,7 @@ export function seg(name, value, options, onPick) {
     }, label)));
 }
 
-export const chatUrl = (provider, chatId) => {
-  if (!chatId || !/^[A-Za-z0-9_-]{1,128}$/.test(chatId)) return null;
-  switch (provider) {
-    case 'claude': return `https://claude.ai/chat/${chatId}`;
-    case 'chatgpt': return `https://chatgpt.com/c/${chatId}`;
-    case 'gemini': return `https://gemini.google.com/app/${chatId}`;
-    case 'grok': return `https://grok.com/c/${chatId}`;
-    case 'perplexity': return `https://www.perplexity.ai/search/${chatId}`;
-    case 'deepseek': return `https://chat.deepseek.com/a/chat/s/${chatId}`;
-    case 'mistral': return `https://chat.mistral.ai/chat/${chatId}`;
-    case 'copilot': return `https://copilot.microsoft.com/chats/${chatId}`;
-    default: return null;
-  }
-};
+export { chatUrl } from '../lib/providers.js';
 
 // ---------- tooltip ----------
 

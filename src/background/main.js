@@ -9,10 +9,11 @@ import { countMessage, setContext, prune, totalsFor, sum, localDay } from './tok
 import { fire } from './notify.js';
 import { vet } from './validate.js';
 import { claudeContext } from './context.js';
+import * as transfer from './transfer.js';
 import { countTokens } from '../../vendor/o200k.js';
 import { priceFor } from '../lib/prices.js';
 import { normalize } from '../lib/settings.js';
-import { PROVIDERS, byId } from '../lib/providers.js';
+import { PROVIDERS, PROVIDER_IDS, byId } from '../lib/providers.js';
 import { primaryLimit, findLimit, elapsedPct, level, burnRate, projectFull, HOUR, WEEK } from '../lib/usage.js';
 import { paceStatus, budgetPace, dayElapsed } from '../lib/pace.js';
 import { peakNow } from '../lib/peak.js';
@@ -630,6 +631,12 @@ async function handlePage(msg, v, sender) {
       changed();
       return { ok: true };
     }
+    case 'tp:transfer': {
+      if (!(await enabledProviders()).includes(msg.to)) return { ok: false, off: true };
+      return { ok: await transfer.openWith(msg.to, msg.text) };
+    }
+    case 'tp:pending':
+      return { ok: true, text: transfer.take(v.tabId) };
     case 'tp:open':
       await chrome.tabs.create({ url: chrome.runtime.getURL(msg.what === 'settings' ? 'src/options/options.html' : 'src/dashboard/dashboard.html') });
       return { ok: true };
@@ -704,6 +711,16 @@ async function handleExtension(msg) {
       await db.seenClear();
       changed();
       return { ok: true };
+    }
+    case 'ui:transfer': {
+      if (!PROVIDER_IDS.includes(msg.provider) || !PROVIDER_IDS.includes(msg.to) || !/^[A-Za-z0-9_-]{1,128}$/.test(msg.chatId || '')) return { ok: false, reason: 'That chat cannot be moved.' };
+      const on = await enabledProviders();
+      if (!on.includes(msg.provider)) return { ok: false, reason: `Turn ${byId(msg.provider).name} on in settings first, so TokenPulse can read the chat.` };
+      const r = await transfer.readChat(msg.provider, msg.chatId);
+      if (!r) return { ok: false, reason: 'Could not read that chat. Check you are still signed in, open it once, and try again.' };
+      if (!on.includes(msg.to)) return { ok: false, off: true, text: r.text, title: r.title, n: r.n, left: r.left };
+      await transfer.openWith(msg.to, r.text);
+      return { ok: true, n: r.n, left: r.left };
     }
     case 'ui:export': {
       const all = await db.getMany(await db.keys());
