@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "TokenPulse: AI Token Monitoring & Analytics",
   "short_name": "TokenPulse",
-  "version": "2.8.0",
+  "version": "2.9.0",
   "description": "Real limits and token counts for Claude, ChatGPT, Gemini, Grok, Claude Code and Codex. Pace, peak hours and alerts, on-device.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzISzdwd1gbj/3i9Mjyozf8RnDughsruyly3JbvxplfXq7V+DO+0+kz0s883cb8Gqzt6c6jisS1bq8KiMjHwUPEMDpZQCFJv39ndpwl4YtRrxe3bj/M0gPFQJFHRGCrAbSczn6aFp+GGG7aN2Lrd9U0cn3cOrJX+Jakzqu6MkThoTtUhu096NsUTmIF+d5MmjsM42GQ41MmcWqFn5mGQN9Z4xqAaSsZTZ5ItnWq4ZWPJLdc4OrAs9DMTY0op3EjFiebMTmh2XYPfF5oFzrrHZJlmmrO1ek3jA9omeW0LP24gn2VunfFYn7YKKg/s0tlwWan6k3konol90ialgrDcvTQIDAQAB",
   "minimum_chrome_version": "116",

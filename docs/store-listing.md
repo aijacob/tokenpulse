@@ -27,7 +27,7 @@ On every AI site
 • On Claude, everything Claude reads each turn, not just the text on the page: files, images, tool results, earlier thinking and project knowledge, against the model's context window, with a warning at 75%.
 • A draft counter in the message box, and what the next turn would cost at API prices.
 • Copy or download any chat as Markdown, or download a hand-off file. Both work even after you run out of usage.
-• Continue a chat in ChatGPT, Grok, Claude or Gemini in one click, from the page or the dashboard.
+• Switch AI for a task: send a chat to Claude, ChatGPT, Gemini, Grok and others for a second opinion, a check or anything you type, then bring the answer back in one click.
 
 Pace and forecasts
 • Ahead of pace means you'll run out before the reset; behind pace means room to spare.

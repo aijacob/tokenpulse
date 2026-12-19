@@ -13,7 +13,7 @@ import * as transfer from './transfer.js';
 import { countTokens } from '../../vendor/o200k.js';
 import { priceFor } from '../lib/prices.js';
 import { normalize } from '../lib/settings.js';
-import { PROVIDERS, PROVIDER_IDS, byId } from '../lib/providers.js';
+import { PROVIDERS, PROVIDER_IDS, byId, chatUrl } from '../lib/providers.js';
 import { primaryLimit, findLimit, elapsedPct, level, burnRate, projectFull, HOUR, WEEK } from '../lib/usage.js';
 import { paceStatus, budgetPace, dayElapsed } from '../lib/pace.js';
 import { peakNow } from '../lib/peak.js';
@@ -75,8 +75,21 @@ async function registerNow(id) {
     await chrome.scripting.registerContentScripts(scripts);
   }
 
-  // Start working in tabs that are already open, without a reload.
+  await injectOpenTabs(id);
+}
+
+// Start working in tabs that are already open, without a reload: after an AI is turned on, and
+// after TokenPulse reloads or updates, when the copy in an open tab can no longer reach it. A tab
+// whose copy still answers is left alone, so a page never runs two.
+async function injectOpenTabs(id) {
+  const p = byId(id);
+  if (!p) return;
   for (const tab of await chrome.tabs.query({ url: p.matches })) {
+    const live = await Promise.race([
+      chrome.tabs.sendMessage(tab.id, { type: 'tp:ping' }, { frameId: 0 }).then((r) => r === 'pong', () => false),
+      new Promise((r) => setTimeout(() => r(false), 1000)),
+    ]);
+    if (live) continue;
     try {
       if (NEEDS_HOOK.has(id)) await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['src/content/page-hook.js'], world: 'MAIN' });
       await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['src/content/adapters.js', 'src/content/content.js'] });
@@ -633,10 +646,12 @@ async function handlePage(msg, v, sender) {
     }
     case 'tp:transfer': {
       if (!(await enabledProviders()).includes(msg.to)) return { ok: false, off: true };
-      return { ok: await transfer.openWith(msg.to, msg.text) };
+      return { ok: await transfer.openWith(msg.to, msg.text, { provider: p, tabId: v.tabId, url: sender.tab.url, task: msg.task || null }) };
     }
     case 'tp:pending':
-      return { ok: true, text: transfer.take(v.tabId) };
+      return { ok: true, ...transfer.take(v.tabId) };
+    case 'tp:return':
+      return { ok: await transfer.back(v.tabId, msg.text) };
     case 'tp:open':
       await chrome.tabs.create({ url: chrome.runtime.getURL(msg.what === 'settings' ? 'src/options/options.html' : 'src/dashboard/dashboard.html') });
       return { ok: true };
@@ -719,7 +734,7 @@ async function handleExtension(msg) {
       const r = await transfer.readChat(msg.provider, msg.chatId);
       if (!r) return { ok: false, reason: 'Could not read that chat. Check you are still signed in, open it once, and try again.' };
       if (!on.includes(msg.to)) return { ok: false, off: true, text: r.text, title: r.title, n: r.n, left: r.left };
-      await transfer.openWith(msg.to, r.text);
+      await transfer.openWith(msg.to, r.text, { provider: msg.provider, tabId: null, url: chatUrl(msg.provider, msg.chatId), task: null });
       return { ok: true, n: r.n, left: r.left };
     }
     case 'ui:export': {
@@ -749,6 +764,7 @@ chrome.runtime.onConnectExternal?.addListener((port) => port.disconnect());
 // ---------- lifecycle ----------
 
 async function startUp() {
+  await safely(async () => { for (const id of await enabledProviders()) await injectOpenTabs(id); }, 'inject');
   await safely(scheduleRecap, 'recap');
   await safely(ensurePoll, 'poll');
   await safely(syncRegistrations, 'register');

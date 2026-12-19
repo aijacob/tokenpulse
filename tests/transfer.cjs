@@ -88,7 +88,7 @@ body { margin: 0; background: #000; color: #eee; font-family: system-ui; display
   await top.locator('button.act', { hasText: 'Download hand-off file' }).click();
   const file = await (await dl).path();
   const text = fs.readFileSync(file, 'utf8');
-  console.log('hand-off file', text.startsWith("I'm moving a conversation here from Claude") && text.includes('**Me:**') && text.includes('Video brief, short version'), Math.round(text.length / 1000) + 'k chars');
+  console.log('hand-off file', text.startsWith("I'm bringing over a conversation from Claude") && text.includes('**Me:**') && text.includes('Video brief, short version'), Math.round(text.length / 1000) + 'k chars');
 
   // Continue in ChatGPT from the page
   const opened = ctx.waitForEvent('page');
@@ -99,7 +99,7 @@ body { margin: 0; background: #000; color: #eee; font-family: system-ui; display
   if (!(await g.locator('#prompt-textarea').count())) await g.reload();
   await g.waitForTimeout(4000);
   const box = await g.locator('#prompt-textarea').innerText();
-  console.log('page -> ChatGPT', new URL(g.url()).hostname, box.startsWith("I'm moving a conversation here from Claude"), box.includes('Video brief, short version'), box.includes('left out to fit'), Math.round(box.length / 1000) + 'k chars');
+  console.log('page -> ChatGPT', new URL(g.url()).hostname, box.startsWith("I'm bringing over a conversation from Claude"), box.includes('Video brief, short version'), box.includes('left out to fit'), Math.round(box.length / 1000) + 'k chars');
   await g.screenshot({ path: `${OUT}/chatgpt-prefilled.png` });
   // The text is for that tab only: a second ChatGPT tab gets nothing
   const g2 = await ctx.newPage();
@@ -107,6 +107,34 @@ body { margin: 0; background: #000; color: #eee; font-family: system-ui; display
   await g2.waitForTimeout(3000);
   console.log('other tab untouched', (await g2.locator('#prompt-textarea').innerText()).trim() === '');
   await g.close(); await g2.close();
+
+  // Round trip: Claude -> ChatGPT to check the last reply -> back to Claude with ChatGPT's answer
+  await p.bringToFront();
+  if (!(await top.locator('.card').count())) await top.locator('.chip').click();
+  await top.locator('select.task').selectOption('check');
+  await p.waitForTimeout(300);
+  const opened3 = ctx.waitForEvent('page');
+  await top.locator('button.act', { hasText: 'ChatGPT' }).click();
+  const g4 = await opened3;
+  await g4.waitForLoadState().catch(() => {});
+  if (!(await g4.locator('#prompt-textarea').count())) await g4.reload();
+  await g4.waitForTimeout(3000);
+  const asked = await g4.locator('#prompt-textarea').innerText();
+  console.log('task in ChatGPT box', asked.includes("Check Claude's last reply for mistakes"));
+  // ChatGPT answers (the mock adds a reply to the page)
+  await g4.evaluate(() => { document.querySelector('#prompt-textarea').textContent = ''; const r = document.createElement('div'); r.setAttribute('data-message-author-role', 'assistant'); r.textContent = 'One problem: the video brief says 30 seconds but the plan says 45. Use 30 everywhere.'; document.body.prepend(r); });
+  await g4.waitForTimeout(3500);
+  const backBtn = g4.locator('tokenpulse-bar button.back');
+  console.log('back button', await backBtn.innerText().catch(() => 'missing'));
+  await backBtn.click();
+  await p.waitForTimeout(1500);
+  const claudeBox = await p.locator('[data-testid="chat-input"]').innerText();
+  console.log('reply back in Claude', claudeBox.startsWith('Here is what ChatGPT said when I asked it to check the last reply') && claudeBox.includes('Use 30 everywhere'));
+  console.log('Claude tab in front', await p.evaluate(() => document.visibilityState));
+  await p.screenshot({ path: `${OUT}/claude-back.png` });
+  await g4.screenshot({ path: `${OUT}/chatgpt-task.png` });
+  await p.evaluate(() => { document.querySelector('[data-testid="chat-input"]').textContent = ''; });
+  await g4.close();
 
   // From the dashboard: the chat is listed, then moved to ChatGPT
   const d = await ctx.newPage();
@@ -127,9 +155,9 @@ body { margin: 0; background: #000; color: #eee; font-family: system-ui; display
   if (!(await g3.locator('#prompt-textarea').count())) await g3.reload();
   await g3.waitForTimeout(4000);
   const box3 = await g3.locator('#prompt-textarea').innerText();
-  console.log('dashboard -> ChatGPT', box3.startsWith("I'm moving a conversation here from Claude"), Math.round(box3.length / 1000) + 'k chars');
+  console.log('dashboard -> ChatGPT', box3.startsWith("I'm bringing over a conversation from Claude"), Math.round(box3.length / 1000) + 'k chars');
   await d.bringToFront();
-  await d.waitForTimeout(500);
+  await d.waitForFunction(() => document.querySelector('.movestate')?.textContent.length > 0, null, { timeout: 10000 }).catch(() => {});
   console.log('dashboard status', await d.locator('.movestate').first().innerText());
   console.log('background tab closed', !ctx.pages().some((pg) => pg.url().includes(`/chat/${CHAT}`) && pg !== p));
   await d.locator('select.move').first().scrollIntoViewIfNeeded();
