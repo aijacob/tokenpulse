@@ -4,26 +4,52 @@
 
 import { chatUrl, newChatUrl } from '../lib/providers.js';
 
-const pending = new Map(); // tab id -> { text, at }
+const pending = new Map(); // tab id -> { text, at, from }
+// Which chat each moved-to tab came from, so its reply can go back: tab id -> { provider, tabId, url, task }
+const links = new Map();
 const KEEP_MS = 3 * 60 * 1000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-chrome.tabs.onRemoved.addListener((id) => pending.delete(id));
+chrome.tabs.onRemoved.addListener((id) => { pending.delete(id); links.delete(id); });
 
 // Opens a new chat on `to` and leaves the text for that tab's content script to pick up.
-export async function openWith(to, text) {
-  const url = newChatUrl(to);
+// `from` is the chat it came from ({ provider, tabId, url, task }), for the way back.
+export async function openWith(to, text, from = null, url = newChatUrl(to)) {
   if (!url) return false;
   const tab = await chrome.tabs.create({ url, active: true });
-  pending.set(tab.id, { text, at: Date.now() });
+  pending.set(tab.id, { text, at: Date.now(), from });
   return true;
 }
 
-// The text waiting for a tab, once. Only the tab TokenPulse opened for it can collect it.
+// The text waiting for a tab, once, and where it came from. Only the tab TokenPulse opened for it
+// can collect it.
 export function take(tabId) {
   const p = pending.get(tabId);
   pending.delete(tabId);
-  return p && Date.now() - p.at < KEEP_MS ? p.text : null;
+  if (!p || Date.now() - p.at >= KEEP_MS) return { text: null, from: links.has(tabId) ? publicFrom(links.get(tabId)) : null };
+  if (p.from) links.set(tabId, p.from);
+  return { text: p.text, from: p.from ? publicFrom(p.from) : null };
+}
+const samePage = (a, b) => { try { const x = new URL(a), y = new URL(b); return x.origin === y.origin && x.pathname === y.pathname; } catch { return false; } };
+const publicFrom = (f) => ({ provider: f.provider, task: f.task || null });
+
+// Sends a reply back to the chat a tab was opened from: into that tab's message box if it is
+// still open on the same chat, otherwise into the chat opened again in a new tab.
+export async function back(tabId, text) {
+  const from = links.get(tabId);
+  if (!from) return false;
+  if (from.tabId != null) {
+    const tab = await chrome.tabs.get(from.tabId).catch(() => null);
+    if (tab && samePage(tab.url, from.url)) {
+      const ok = await chrome.tabs.sendMessage(tab.id, { type: 'tp:prefill', text }, { frameId: 0 }).then((r) => r === true, () => false);
+      if (ok) {
+        await chrome.tabs.update(tab.id, { active: true }).catch(() => {});
+        await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+        return true;
+      }
+    }
+  }
+  return openWith(from.provider, text, null, from.url);
 }
 
 // Reads a chat TokenPulse has seen before: opens it in a background tab, asks the content script

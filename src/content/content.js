@@ -22,6 +22,21 @@
     try { return chrome.runtime.sendMessage(msg).catch(() => null); } catch { return Promise.resolve(null); }
   };
 
+  // TokenPulse's boxes on the page. When the extension updates or reloads, Chrome starts a new copy
+  // of this script but leaves the old copy's boxes on the page, so a second bar appeared until the
+  // page was refreshed. The new copy removes boxes it did not make, and an old copy that finds
+  // itself disconnected takes its own away and stops drawing.
+  const HOSTS = 'tokenpulse-pill, tokenpulse-bar, tokenpulse-side, tokenpulse-top';
+  const mine = new WeakSet();
+  // Hidden rather than removed: an old copy from before this fix puts back a box that disappears.
+  const sweep = () => { for (const n of document.querySelectorAll(HOSTS)) if (!mine.has(n) && n.style.display !== 'none') n.style.setProperty('display', 'none', 'important'); };
+  let retired = false;
+  const retire = () => {
+    retired = true;
+    for (const n of document.querySelectorAll(HOSTS)) if (mine.has(n)) n.remove();
+  };
+  sweep();
+
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const CHAT = /^[A-Za-z0-9_-]{1,128}$/;
   const MODEL = /^[A-Za-z0-9._:-]{1,80}$/;
@@ -67,10 +82,12 @@
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (sender.id !== chrome.runtime.id || sender.tab) return false; // only the service worker
+    if (msg?.type === 'tp:ping') { sendResponse('pong'); return false; }
     if (msg?.type === 'tp:fetch') { doFetch(msg.requests).then(sendResponse); return true; }
     if (msg?.type === 'tp:state') pill.update(msg.state);
     if (msg?.type === 'tp:reply-cost') pill.replyCost(msg.session, msg.weekly);
     if (msg?.type === 'tp:transcript') { sendResponse(pill.handoffFor()); return false; }
+    if (msg?.type === 'tp:prefill' && typeof msg.text === 'string') { pill.prefill(msg.text.slice(0, 400000), 0, true); sendResponse(true); return false; }
     return false;
   });
 
@@ -268,7 +285,10 @@
   // Ask once the message box is on the page, so a half-loaded page never collects it.
   (function collect(tries = 0) {
     if (!adapter.composerInput?.()) { if (tries < 40) setTimeout(() => collect(tries + 1), 500); return; }
-    send({ type: 'tp:pending' }).then((r) => { if (typeof r?.text === 'string' && r.text) pill.prefill(r.text); });
+    send({ type: 'tp:pending' }).then((r) => {
+      if (typeof r?.text === 'string' && r.text) pill.prefill(r.text);
+      if (r?.from) pill.setReturn(r.from);
+    });
   })();
 
   // ---------- the pill ----------
@@ -359,6 +379,7 @@
 
     function build() {
       const host = document.createElement('tokenpulse-pill');
+      mine.add(host);
       root = host.attachShadow({ mode: 'closed' });
       const style = document.createElement('style');
       style.textContent = css;
@@ -507,6 +528,8 @@
     setInterval(relook, 5000);
 
     function render() {
+      if (retired) return;
+      if (!alive()) { retire(); return; }
       if (!box || !state) return;
       const P = state.pill || {};
       const items = P.items || {};
@@ -681,6 +704,13 @@
       .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
       .acts + .acts { margin-top: 8px; }
       .fine + .acts { margin-top: 8px; }
+      .switch { display: grid; gap: 8px; }
+      .switch .acts + .acts { margin-top: 0; }
+      .task, .own { font: inherit; font-size: 12px; color: currentColor; background: var(--chip-bg, transparent); border: 0; border-radius: 8px; box-shadow: 0 0 0 1px var(--track); height: 28px; padding: 0 8px; }
+      .own { width: 100%; box-sizing: border-box; }
+      .task:focus-visible, .own:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+      .act.primary { color: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+      .bar .back { color: var(--accent); }
       .acts > .muted { margin-right: 4px; }
       .act { height: 28px; padding: 0 10px; font-size: 12px; color: currentColor; border-radius: 8px; box-shadow: 0 0 0 1px var(--track); }
       .act:hover { background: var(--hover); }
@@ -692,6 +722,7 @@
 
     function dockHost(tag) {
       const host = document.createElement(tag);
+      mine.add(host);
       const r = host.attachShadow({ mode: 'closed' });
       const style = document.createElement('style');
       style.textContent = DOCK_CSS;
@@ -795,6 +826,20 @@
       }
       if (items.peak !== false && state.peak?.active) wrap.append(el('span', 'grp peak', `Peak hours until ${clock(state.peak.end)}`));
       if (costText && Date.now() < costUntil) wrap.append(el('span', 'grp muted', costText));
+      if (returnTo) {
+        const b = el('button', 'grp back', `Back to ${SITES[returnTo.provider] || 'the other AI'}`);
+        b.type = 'button';
+        b.title = `Take ${AI_NAME}'s last reply back to your ${SITES[returnTo.provider]} chat, unsent`;
+        b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); goBack(); });
+        wrap.append(b);
+      }
+      if (chatTotal > 0 && P.topMeter !== false && adapter.onChat()) {
+        const b = el('button', 'grp', 'Switch AI');
+        b.type = 'button';
+        b.title = 'Send this chat to another AI for a task, such as a second opinion or a check';
+        b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); topOpen = true; placeTop(); });
+        wrap.append(b);
+      }
       if (items.draft !== false && draftN > 0) {
         const g = el('span', 'grp');
         const F = liveFull();
@@ -854,7 +899,8 @@
     const full = (n) => Math.round(n).toLocaleString();
     let topOpen = false;
     const ago2 = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
-    function placeTop() {
+    function placeTop(force = false) {
+      if (retired) return;
       const P = state?.pill || {};
       const want = state && P.topMeter !== false && adapter.onChat() && (chatTotal > 0 || liveFull()) && !(P.hideOn || []).includes(provider);
       if (!want) { if (top?.host.isConnected) top.host.remove(); return; }
@@ -870,8 +916,13 @@
       const { wrap } = top;
       wrap.dataset.theme = (look?.dark ?? darkAt(document.body)) ? 'dark' : 'light';
       wrap.style.setProperty('--chip-bg', `rgb(${(look?.bg || [255, 255, 255]).slice(0, 3).join(' ')})`);
+      // Leave the card alone while you are choosing a task or typing one; it redraws every few seconds.
+      const active = wrap.getRootNode().activeElement;
+      if (!force && active && wrap.contains(active) && (active.tagName === 'INPUT' || active.tagName === 'SELECT')) return;
       wrap.replaceChildren(topContent());
+      if (focusOwn) { focusOwn = false; wrap.querySelector('.own')?.focus(); }
     }
+    let focusOwn = false;
 
     // The full count for the open Claude chat, once the service worker has read it.
     const liveFull = () => (fullCtx && fullCtx.chat === chatId() ? fullCtx : null);
@@ -911,7 +962,18 @@
     // conversation. With a limit (in characters), it keeps the first message, which usually holds
     // the goal, and as many recent messages as fit, and says how many were left out.
     const PASTE_LIMIT = 48000; // about 12,000 tokens, small enough for one message on every site
-    function handoffText(limit = 0) {
+    // What the next AI is asked to do with the conversation.
+    const TASKS = [
+      ['continue', 'Continue the conversation', (ai) => `Read it, reply with a short summary of where we left off and what comes next, then wait for my next message.`],
+      ['opinion', 'Get a second opinion', (ai) => `Answer my last question yourself, independently, then say where you agree or disagree with ${ai}'s last reply and why.`],
+      ['check', 'Check the last reply', (ai) => `Check ${ai}'s last reply for mistakes: wrong facts or numbers, broken code, missing steps. List each problem with its fix, then give a corrected version if anything needs changing.`],
+      ['improve', 'Improve the last reply', (ai) => `Rewrite ${ai}'s last reply to be clearer, more accurate and more complete, keeping what is already good. Give me only the improved version.`],
+      ['research', 'Research it on the web', () => 'Search the web for current, sourced information on my last question and answer it with links to your sources.'],
+      ['custom', 'Your own task', null],
+    ];
+    let task = 'continue', customTask = '';
+    const taskLabel = (id) => (TASKS.find((t) => t[0] === id) || TASKS[0])[1];
+    function handoffText(limit = 0, taskId = 'continue', custom = '') {
       const msgs = messagesNow();
       const t = title();
       let parts = msgs.map((m) => `**${m.role === 'user' ? 'Me' : AI_NAME}:**\n${m.text}`);
@@ -937,7 +999,10 @@
         left = parts.length - 1 - tail.length;
         parts = [first, ...(left ? [`_[${left} ${left === 1 ? 'message' : 'messages'} in the middle left out to fit]_`] : []), ...tail];
       }
-      const head = `I'm moving a conversation here from ${AI_NAME}${t ? ` ("${t}")` : ''} so I can keep working on it.${left ? ' It was too long to paste whole, so this has my first message and the most recent ones.' : ''} Read it, reply with a short summary of where we left off and what comes next, then wait for my next message.`;
+      const tk = TASKS.find((x) => x[0] === taskId) || TASKS[0];
+      const ask = tk[0] === 'custom' ? (custom.trim() || TASKS[0][2](AI_NAME)) : tk[2](AI_NAME);
+      const why = tk[0] === 'continue' ? 'so I can keep working on it' : 'for context';
+      const head = `I'm bringing over a conversation from ${AI_NAME}${t ? ` ("${t}")` : ''} ${why}.${left ? ' It was too long to paste whole, so this has my first message and the most recent ones.' : ''} ${ask}`;
       return { text: `${head}\n\n--- Conversation from ${AI_NAME}, ${new Date().toLocaleDateString()} ---\n\n${parts.join('\n\n')}\n\n--- End of conversation ---\n`, n: msgs.length, left };
     }
 
@@ -973,15 +1038,31 @@
       note(insertInto(i, HANDOFF) ? 'Added to your message box. Send it, then use "New chat from last reply".' : 'Could not type into the message box.');
     }
     // A hand-off waiting for this tab, from another AI: fill the message box once it appears.
-    function prefill(text, tries = 0) {
+    function prefill(text, tries = 0, append = false) {
       const i = adapter.composerInput?.();
-      if (!i) { if (tries < 40) setTimeout(() => prefill(text, tries + 1), 500); return; }
-      if (composerText()) return;
-      insertInto(i, text);
+      if (!i) { if (tries < 40) setTimeout(() => prefill(text, tries + 1, append), 500); return; }
+      if (!composerText()) { insertInto(i, text); return; }
+      if (!append) return;
+      // Add to the end of what is already typed.
+      i.focus();
+      if (i.tagName === 'TEXTAREA') {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(i, `${i.value}\n\n${text}`);
+        i.dispatchEvent(new Event('input', { bubbles: true }));
+      } else {
+        const sel = getSelection();
+        sel?.selectAllChildren(i);
+        sel?.collapseToEnd();
+        document.execCommand('insertText', false, `\n\n${text}`);
+      }
     }
 
-    const SITES = { claude: 'Claude', chatgpt: 'ChatGPT', grok: 'Grok', gemini: 'Gemini' };
-    const NEW_CHAT = { claude: 'https://claude.ai/new', chatgpt: 'https://chatgpt.com/', grok: 'https://grok.com/', gemini: 'https://gemini.google.com/app' };
+    const SITES = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', grok: 'Grok', perplexity: 'Perplexity', deepseek: 'DeepSeek', mistral: 'Le Chat', copilot: 'Copilot' };
+    const NEW_CHAT = {
+      claude: 'https://claude.ai/new', chatgpt: 'https://chatgpt.com/', gemini: 'https://gemini.google.com/app', grok: 'https://grok.com/',
+      perplexity: 'https://www.perplexity.ai/', deepseek: 'https://chat.deepseek.com/', mistral: 'https://chat.mistral.ai/chat', copilot: 'https://copilot.microsoft.com/',
+    };
+    // Set when this chat was opened from another AI: where "Back to" returns, and what was asked.
+    let returnTo = null; // { provider, task }
     function lastReplyHandoff() {
       const last = [...messagesNow()].reverse().find((m) => m.role !== 'user');
       if (!last) { note(`No ${AI_NAME} reply to carry over yet.`); return; }
@@ -992,12 +1073,13 @@
     }
     // Opens a new chat on another AI with this conversation already in its message box.
     function moveTo(to) {
-      const h = handoffText(PASTE_LIMIT);
+      if (task === 'custom' && !customTask.trim()) { note('Type the task first, then pick an AI.'); return; }
+      const h = handoffText(PASTE_LIMIT, task, customTask);
       if (!h.n) { note('No messages on this page to move yet.'); return; }
       const name = SITES[to];
       const trimmed = h.left ? `, with ${h.left} older ${h.left === 1 ? 'message' : 'messages'} left out to fit` : '';
       navigator.clipboard.writeText(h.text).catch(() => {});
-      send({ type: 'tp:transfer', to, text: h.text }).then((r) => {
+      send({ type: 'tp:transfer', to, text: h.text, task: task === 'custom' ? customTask.trim().slice(0, 120) : taskLabel(task).toLowerCase() }).then((r) => {
         if (r?.ok) note(`Opened ${name} with this chat in its message box${trimmed}. Check it, then send. It is on your clipboard too.`);
         else {
           window.open(NEW_CHAT[to], '_blank', 'noopener');
@@ -1005,6 +1087,19 @@
         }
       });
     }
+    // Takes this AI's last reply back to the chat it came from, into the message box, unsent.
+    function goBack() {
+      if (!returnTo) return;
+      const last = [...messagesNow()].reverse().find((m) => m.role !== 'user');
+      if (!last) { note(`No ${AI_NAME} reply to take back yet.`); return; }
+      const name = SITES[returnTo.provider] || 'the other AI';
+      const text = `Here is what ${AI_NAME} said${returnTo.task ? ` when I asked it to ${returnTo.task}` : ''}:\n\n---\n${last.text}\n---\n\nTake this into account and carry on from where we left off.`;
+      navigator.clipboard.writeText(text).catch(() => {});
+      send({ type: 'tp:return', text }).then((r) => {
+        note(r?.ok ? `Back in ${name}, with ${AI_NAME}'s reply in the message box. Check it, then send.` : `Copied. Paste it into your ${name} chat with Ctrl+V.`);
+      });
+    }
+
 
     function topContent() {
       const x = EXACT ? '' : '~';
@@ -1097,12 +1192,41 @@
         act('Download hand-off file', () => saveFile(handoffText().text, safeName(' hand-off'), 'Downloaded. Attach it to a new chat on any AI or account.'), 'The whole chat with a note asking the next AI to pick up where you left off. Built on this page, so it works even when this account is out of usage.'),
         out ? null : act('Ask for a hand-off note', askHandoff, 'Puts a request for a short summary in your message box. Sending it uses your limit.'),
         act('New chat from last reply', lastReplyHandoff, 'Copies the last reply and opens a new chat, so a long conversation can carry on from a short note.')].filter(Boolean));
-      const moves = el('div', 'acts');
-      moves.append(el('span', 'muted', 'Continue in'));
-      for (const [id, name] of Object.entries(SITES)) if (id !== provider) moves.append(act(name, () => moveTo(id), `Opens a new ${name} chat with this conversation in the message box, ready to send. Long chats are shortened to the first message and the latest ones.`));
+      const moves = el('div', 'switch');
+      const pick = document.createElement('select');
+      pick.className = 'task';
+      pick.setAttribute('aria-label', 'What the next AI should do');
+      for (const [id, label] of TASKS) { const o = document.createElement('option'); o.value = id; o.textContent = label; o.selected = id === task; pick.append(o); }
+      pick.addEventListener('click', (e) => e.stopPropagation());
+      pick.addEventListener('change', () => { task = pick.value; focusOwn = task === 'custom'; placeTop(true); });
+      const row = el('div', 'acts');
+      row.append(el('span', 'muted', 'Ask'), pick);
+      moves.append(row);
+      if (task === 'custom') {
+        const inp = document.createElement('input');
+        inp.className = 'own';
+        inp.type = 'text';
+        inp.maxLength = 300;
+        inp.placeholder = 'For example: turn this into a one-page brief';
+        inp.value = customTask;
+        inp.setAttribute('aria-label', 'Your task for the next AI');
+        for (const ev of ['click', 'keydown', 'keyup', 'keypress']) inp.addEventListener(ev, (e) => e.stopPropagation());
+        inp.addEventListener('input', () => { customTask = inp.value; });
+        moves.append(inp);
+      }
+      const to = el('div', 'acts');
+      to.append(el('span', 'muted', 'Send to'));
+      for (const [id, name] of Object.entries(SITES)) if (id !== provider) to.append(act(name, () => moveTo(id), `Opens a new ${name} chat with this conversation and the task in its message box, ready to send. Long chats are shortened to the first message and the latest ones.`));
+      moves.append(to);
+      if (returnTo) {
+        const back = act(`Back to ${SITES[returnTo.provider] || 'the other AI'} with this reply`, goBack, `Puts ${AI_NAME}'s last reply in your ${SITES[returnTo.provider]} chat's message box, unsent.`);
+        back.classList.add('primary');
+        card.append(sec(`Opened from ${SITES[returnTo.provider] || 'another AI'}`, back));
+      }
+      card.append(sec('Switch AI for a task', moves));
       card.append(sec('Take it with you',
         out ? el('p', 'fine muted', 'You are out of usage on this account. These work from the page alone, so you can carry on with another account or AI.') : null,
-        acts, moves, topNote ? el('p', 'tnote', topNote) : null));
+        acts, topNote ? el('p', 'tnote', topNote) : null));
 
       card.append(el('p', 'fine muted', F
         ? `~ means estimated with OpenAI's o200k tokenizer, since Claude's is not public. The count comes from claude.ai's own copy of this chat, read with your sign-in and dropped after counting. Claude's system prompt and tool definitions are not visible, so the real number is somewhat higher. Session figures come from claude.ai itself.`
@@ -1218,6 +1342,9 @@
     // Sites rebuild their composer and menus as you move around; put the docks back when they do.
     let lastDocked = null;
     setInterval(() => {
+      if (retired) return;
+      if (!alive()) { retire(); return; }
+      sweep();
       if (!box || !state) return;
       const P = state.pill || {};
       const off = P.show === false || (P.hideOn || []).includes(provider);
@@ -1311,6 +1438,7 @@
     addEventListener('resize', () => render());
     // For the service worker, when the dashboard moves a chat: a hand-off sized for pasting.
     const handoffFor = () => { const h = handoffText(PASTE_LIMIT); return { n: h.n, left: h.left, text: h.text, title: title() }; };
-    return { update, chatTokens, replyCost, fullContext: setFull, draft: setDraft, wants, handoffFor, prefill };
+    const setReturn = (from) => { if (from && SITES[from.provider]) { returnTo = { provider: from.provider, task: typeof from.task === 'string' ? from.task.slice(0, 120) : null }; if (state) render(); } };
+    return { update, chatTokens, replyCost, fullContext: setFull, draft: setDraft, wants, handoffFor, prefill, setReturn };
   })();
 })();
