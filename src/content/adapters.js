@@ -41,6 +41,50 @@
     return out;
   }
 
+  // The message box: where people type. Tried in order; the first visible match wins.
+  const INPUTS = {
+    claude: ['[data-testid="chat-input"]', 'fieldset div[contenteditable="true"]', 'div.ProseMirror[contenteditable="true"]'],
+    chatgpt: ['#prompt-textarea', 'form div[contenteditable="true"]', 'form textarea'],
+    gemini: ['rich-textarea .ql-editor', 'rich-textarea', 'div[contenteditable="true"][role="textbox"]'],
+    grok: ['form textarea', 'form div[contenteditable="true"]'],
+    perplexity: ['#ask-input', 'textarea[placeholder]', 'div[contenteditable="true"][role="textbox"]'],
+    deepseek: ['#chat-input', 'textarea'],
+    mistral: ['form div[contenteditable="true"]', 'form textarea'],
+    copilot: ['#userInput', 'textarea'],
+  };
+  const FALLBACK_INPUTS = ['form div[contenteditable="true"]', 'form textarea', 'div[contenteditable="true"][role="textbox"]', 'textarea'];
+  const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 120 && r.height > 8; };
+  function composerInput(id) {
+    for (const sel of [...(INPUTS[id] || []), ...FALLBACK_INPUTS]) {
+      for (const el of document.querySelectorAll(sel)) if (visible(el)) return el;
+    }
+    return null;
+  }
+
+  // The left panel's main menu: links that every account has, so the usage section can sit after them.
+  const NAV_LINKS = {
+    claude: /^\/(recents|projects|artifacts|code|customize|chats)(\/|$|\?)/,
+    chatgpt: /^\/(gpts|library|codex|images|sora|g\/)/,
+  };
+  function navAnchor(id) {
+    const re = NAV_LINKS[id];
+    if (!re) return null;
+    const navs = [...document.querySelectorAll('nav, aside')].filter((n) => {
+      const r = n.getBoundingClientRect();
+      return r.left < 40 && r.width >= 180 && r.width <= 420 && r.height > innerHeight * 0.5;
+    });
+    for (const nav of navs) {
+      const links = [...nav.querySelectorAll('a[href]')].filter((a) => re.test(a.getAttribute('href') || ''));
+      if (!links.length) continue;
+      // The smallest block that holds all of these links is the menu; the section goes after it.
+      let box = links[0].parentElement;
+      while (box && box !== nav && !links.every((a) => box.contains(a))) box = box.parentElement;
+      if (!box || box === nav) box = links[links.length - 1].closest('li, div') || links[links.length - 1];
+      return { nav, after: box };
+    }
+    return null;
+  }
+
   const A = {
     claude: {
       chatId: pathId(/\/chat\/([0-9a-f-]{36})/i),
@@ -137,6 +181,8 @@
     provider: id,
     adapter: adapter && {
       ...adapter,
+      composerInput: () => { try { return composerInput(id); } catch { return null; } },
+      navAnchor: () => { try { return navAnchor(id); } catch { return null; } },
       messages: () => {
         let list = [];
         try { list = adapter.messages(); } catch { list = []; }

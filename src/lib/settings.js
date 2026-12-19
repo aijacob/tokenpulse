@@ -47,7 +47,10 @@ export const DEFAULT_SETTINGS = {
     show: true,
     size: 'regular',          // regular | small
     opacity: 100,             // 40 to 100
-    items: { limits: true, pace: true, chat: true, context: true, today: true, peak: true, lastReply: true },
+    items: { limits: true, resets: true, pace: true, chat: true, context: true, today: true, peak: true, lastReply: true },
+    placement: 'composer',    // composer: a bar in the message box | floating: the draggable pill
+    sidebar: true,            // a usage section in the site's left panel (Claude and ChatGPT)
+    sideCollapsed: false,     // that section folded down to its heading
     look: 'site',             // site: match the AI site's own colours and font | app: TokenPulse's theme
     hideOn: [],               // provider ids where the pill stays hidden
     pos: null,
@@ -125,6 +128,9 @@ export function normalize(input) {
   out.pill.size = pick(p.size, ['regular', 'small'], d.pill.size);
   out.pill.opacity = clampInt(p.opacity, 40, 100, d.pill.opacity);
   out.pill.look = pick(p.look, ['site', 'app'], d.pill.look);
+  out.pill.placement = pick(p.placement, ['composer', 'floating'], d.pill.placement);
+  out.pill.sidebar = p.sidebar !== false;
+  out.pill.sideCollapsed = p.sideCollapsed === true;
   for (const k of Object.keys(d.pill.items)) out.pill.items[k] = p.items?.[k] !== false;
   out.pill.hideOn = Array.isArray(p.hideOn) ? p.hideOn.filter((x) => PROVIDER_IDS.includes(x)) : [];
   out.pill.pos = p.pos && Number.isFinite(p.pos.x) && Number.isFinite(p.pos.y)

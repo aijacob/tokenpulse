@@ -124,6 +124,12 @@ async function pillState(provider) {
       const serverPace = key === 'weekly' && l.key === 'weekly' && u.pace?.state ? { heads_up: 'ahead', limit_hit: 'done', on_track: 'ontrack' }[u.pace.state] : null;
       state.limits.push({ label: key === 'session' ? 'Session' : 'Week', title: l.label, percent: round(l.percent), elapsed: e, resetsAt: l.resetsAt, pace: serverPace || paceStatus(l.percent, e), level: level(l, u, now) });
     }
+    // Every limit, for the bar in the message box and the section in the left panel.
+    const sp = u?.pace?.state ? { heads_up: 'ahead', limit_hit: 'done', on_track: 'ontrack' }[u.pace.state] : null;
+    state.all = (u?.limits || []).map((l) => {
+      const e = elapsedPct(l, now);
+      return { key: l.key, label: l.label, percent: round(l.percent), resetsAt: l.resetsAt, elapsed: e, pace: (l.key === 'weekly' && sp) || paceStatus(l.percent, e), level: level(l, u, now) };
+    });
     if (s.peak.enabled && findLimit(u, 'session')) {
       const p = peakNow(s.peak, now);
       state.peak = { active: p.active, end: p.end, next: p.next?.start || null };
@@ -141,6 +147,18 @@ async function pillState(provider) {
     const cg = await db.get('chatgpt:limits');
     const blocked = cg?.items?.find((i) => i.state === 'blocked' && (!i.resetsAt || i.resetsAt > now));
     if (blocked) state.blocked = { label: blocked.label, resetsAt: blocked.resetsAt };
+    // Codex shares the ChatGPT account, so its limits belong next to ChatGPT.
+    const cx = await db.get('agents:codex');
+    state.all = [];
+    for (const [key, name] of [['primary', 'Codex 5-hour'], ['secondary', 'Codex weekly']]) {
+      const w = cx?.main?.[key];
+      if (!w || !Number.isFinite(w.usedPercent)) continue;
+      const expired = w.resetsAt && w.resetsAt <= now;
+      const used = expired ? 0 : w.usedPercent;
+      const win = (w.windowMinutes || 0) * 60000;
+      const el = !expired && win && w.resetsAt ? Math.max(0, (1 - (w.resetsAt - now) / win) * 100) : null;
+      state.all.push({ key: `codex-${key}`, label: name, percent: round(used), resetsAt: expired ? null : w.resetsAt, elapsed: el, pace: paceStatus(used, el), level: used >= 90 ? 'danger' : used >= 75 ? 'warn' : 'ok' });
+    }
   }
 
   const hours = await db.get('tok:hours', {});
@@ -480,6 +498,15 @@ async function handlePage(msg, v, sender) {
       changed();
       return { ok: true };
     }
+    case 'tp:side-collapse': {
+      const cur = await getSettings();
+      await saveSettings({ ...cur, pill: { ...cur.pill, sideCollapsed: msg.collapsed } });
+      changed();
+      return { ok: true };
+    }
+    case 'tp:open':
+      await chrome.tabs.create({ url: chrome.runtime.getURL(msg.what === 'settings' ? 'src/options/options.html' : 'src/dashboard/dashboard.html') });
+      return { ok: true };
     case 'tp:reading':
       await db.update('reading', (r) => ({ ...(r || {}), [p]: { found: msg.found, onChat: msg.onChat, at: Date.now() } }), {});
       return { ok: true, state: await pillState(p) };
