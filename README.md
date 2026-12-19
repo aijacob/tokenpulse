@@ -43,7 +43,7 @@
 
 ## Install
 
-TokenPulse is in review at Microsoft Edge Add-ons and Opera add-ons, with the Chrome Web Store and Firefox Add-ons to follow; links will appear here once each is live. Until then, it installs from the latest release in about a minute.
+TokenPulse is in review at Microsoft Edge Add-ons, Opera add-ons and Firefox Add-ons, with the Chrome Web Store to follow; links will appear here once each is live. Until then, it installs from the latest release in about a minute.
 
 1. Download `tokenpulse-<version>-unpacked.zip` from the [latest release](https://github.com/aijacob/tokenpulse/releases/latest) and unzip it. Or `git clone https://github.com/aijacob/tokenpulse`.
 2. Open `chrome://extensions` and turn on **Developer mode**.
@@ -205,7 +205,7 @@ src/dashboard/    full dashboard
 src/options/      settings
 src/lib/          usage parsing, pace, peak hours, prices, settings, providers, DOM builder
 images/           bundled photographs (WebP)
-vendor/o200k.js   gpt-tokenizer 4.1.2, o200k_base, bundled (MIT)
+vendor/o200k.js   gpt-tokenizer 4.1.2, o200k_base, bundled (MIT); rebuild with scripts/vendor-build
 fonts/            Archivo variable (SIL OFL 1.1)
 companion/        native messaging host for Claude Code, Codex and Gemini CLI, and its installer
 scripts/audit.mjs security self-audit
