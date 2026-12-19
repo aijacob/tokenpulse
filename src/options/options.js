@@ -135,7 +135,9 @@ function agentsSection() {
       await reload();
     } }, 'Allow'),
     h('h3', {}, '2. Install the companion once'),
-    h('p', {}, 'You need Node.js 18 or newer. Open a terminal (PowerShell on Windows) in the TokenPulse folder you unzipped and run:'),
+    h('p', {}, 'You need Node.js 18 or newer. ',
+      h('a', { href: 'https://github.com/aijacob/tokenpulse/releases/latest/download/tokenpulse-companion.zip', target: '_blank', rel: 'noopener' }, 'Download the companion'),
+      ' and unzip it (if you installed TokenPulse from GitHub, it is already in that folder). Open a terminal (PowerShell on Windows) in the unzipped folder and run:'),
     h('div', { class: 'inline' }, h('code', { class: 'cmd' }, cmd), copyBtn),
     h('p', { class: 'small muted' }, 'It copies the companion into your user folder and registers it for Chrome, Edge, Brave and Chromium. No administrator rights are needed. To remove it later, run the same command with --uninstall.'),
     h('h3', {}, '3. Check the connection'),

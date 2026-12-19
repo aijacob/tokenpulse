@@ -43,9 +43,9 @@
 
 ## Install
 
-TokenPulse isn't in the Chrome Web Store yet, so it installs from this repository in about a minute.
+Store listings for Chrome, Edge and Opera are on their way. Until then, it installs from the latest release in about a minute.
 
-1. Click **Code**, then **Download ZIP**, and unzip it. Or `git clone https://github.com/aijacob/tokenpulse`.
+1. Download `tokenpulse-<version>-unpacked.zip` from the [latest release](https://github.com/aijacob/tokenpulse/releases/latest) and unzip it. Or `git clone https://github.com/aijacob/tokenpulse`.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and pick the folder that contains `manifest.json`.
 4. In the settings page that opens, turn on the AIs you use. Chrome asks you to allow each site, one at a time.
@@ -110,7 +110,7 @@ Chat tokens are counted on your device with OpenAI's o200k tokenizer from the te
 Claude Code, Codex and Gemini CLI run on your computer, not in a browser tab, so TokenPulse reads them through a small companion program in `companion/`.
 
 1. In TokenPulse settings, under **Coding agents**, click **Allow**.
-2. In the TokenPulse folder, run `node companion/install.mjs` (Node.js 18 or newer; on Windows, use PowerShell).
+2. Download [`tokenpulse-companion.zip`](https://github.com/aijacob/tokenpulse/releases/latest/download/tokenpulse-companion.zip) and unzip it (a clone or the unpacked release already has it). In that folder, run the command TokenPulse settings shows, `node companion/install.mjs` (Node.js 18 or newer; on Windows, use PowerShell). Settings adds `--extension-id` for you when your copy of TokenPulse has a different ID, such as a store install.
 3. Click **Check the connection**.
 
 The companion is a Chrome native messaging host. Chrome starts it only when TokenPulse asks, and only TokenPulse may: its manifest names TokenPulse's extension ID and nothing else. It reads only the agents' usage logs (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`, or the folders set by `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `GEMINI_CLI_HOME`), keeps only the numbers, opens no network connections and needs no administrator rights. For Codex's plan limits it asks Codex's own local app server in read-only mode; Codex keeps its own sign-in. `node companion/install.mjs --uninstall` removes it.
@@ -174,7 +174,10 @@ node tests/e2e.cjs out/       # whole extension in Chromium against mocked AI si
 node tests/site-theme.cjs out/  # the pill following a site from dark to light
 node tests/docks.cjs out/     # the message box bar, left panel section and chat meter
 node tests/errors-page.cjs    # nothing lands on chrome://extensions' errors list
+node scripts/pack.mjs         # store zip (no manifest key), unpacked zip and companion zip in dist/
 ```
+
+Store listing text, permission justifications and images are in [`docs/store-listing.md`](docs/store-listing.md) and `docs/store/`.
 
 With `TP_FAKE_HOME` set, the end-to-end test also connects the real companion to fake Claude Code, Codex and Gemini CLI logs (see `tests/fake-agents.mjs`).
 
