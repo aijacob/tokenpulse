@@ -21,7 +21,7 @@ Chrome Web Store rejected a version of this text that listed every supported AI 
 ```
 Know your AI limits before you hit them.
 
-TokenPulse shows how much of your AI chat and coding assistant limits you have used, whether you are on pace to run out before each one resets, and how many tokens your conversations use. It works on the AI chat sites you choose to turn on, and everything stays on your device.
+TokenPulse shows how much of your AI chat and coding assistant limits you have used, whether you are on pace to run out before each one resets, and how many tokens your conversations use. It works on the AI chat sites it supports, and everything stays on your device.
 
 In every chat
 • A slim bar in the message box with each limit, its pace and a countdown to the reset. It takes the site's own colours and follows it between light and dark.

@@ -7,7 +7,7 @@ The long store description from [store-listing.md](store-listing.md), translated
 ```
 اعرف حدود الذكاء الاصطناعي لديك قبل أن تبلغها.
 
-يعرض TokenPulse كم استهلكت من حدود محادثات الذكاء الاصطناعي ومساعدي البرمجة، وهل ستنفد قبل إعادة تعيين كل حد، وكم رمزًا تستهلك محادثاتك. يعمل على مواقع محادثة الذكاء الاصطناعي التي تختار تفعيلها، وكل شيء يبقى على جهازك.
+يعرض TokenPulse كم استهلكت من حدود محادثات الذكاء الاصطناعي ومساعدي البرمجة، وهل ستنفد قبل إعادة تعيين كل حد، وكم رمزًا تستهلك محادثاتك. يعمل على مواقع محادثة الذكاء الاصطناعي التي يدعمها، وكل شيء يبقى على جهازك.
 
 في كل محادثة
 • شريط رفيع في مربع الرسالة يعرض كل حد ووتيرته والعد التنازلي لإعادة التعيين. يأخذ ألوان الموقع نفسه ويتبعه بين الوضع الفاتح والداكن.
@@ -44,7 +44,7 @@ TokenPulse مشروع مستقل وغير تابع لأي شركة ذكاء اص
 ```
 अपनी AI सीमाएँ पहुँचने से पहले जानें।
 
-TokenPulse दिखाता है कि आपने AI चैट और कोडिंग असिस्टेंट की सीमाओं का कितना उपयोग किया है, क्या आप हर सीमा के रीसेट होने से पहले उसे ख़त्म करने की रफ़्तार पर हैं, और आपकी बातचीत कितने टोकन इस्तेमाल करती है। यह उन्हीं AI चैट साइटों पर काम करता है जिन्हें आप चालू करते हैं, और सब कुछ आपके डिवाइस पर रहता है।
+TokenPulse दिखाता है कि आपने AI चैट और कोडिंग असिस्टेंट की सीमाओं का कितना उपयोग किया है, क्या आप हर सीमा के रीसेट होने से पहले उसे ख़त्म करने की रफ़्तार पर हैं, और आपकी बातचीत कितने टोकन इस्तेमाल करती है। यह समर्थित AI चैट साइटों पर काम करता है, और सब कुछ आपके डिवाइस पर रहता है।
 
 हर चैट में
 • मैसेज बॉक्स में एक पतली पट्टी, जिसमें हर सीमा, उसकी गति और रीसेट तक की उलटी गिनती होती है। यह साइट के अपने रंग लेती है और लाइट और डार्क के बीच उसके साथ बदलती है।
@@ -81,7 +81,7 @@ TokenPulse एक स्वतंत्र प्रोजेक्ट है �
 ```
 Conoce tus límites de IA antes de alcanzarlos.
 
-TokenPulse muestra cuánto has usado de los límites de tus chats de IA y asistentes de programación, si vas a un ritmo que los agotará antes de que se reinicien y cuántos tokens usan tus conversaciones. Funciona en los sitios de chat con IA que decidas activar, y todo se queda en tu dispositivo.
+TokenPulse muestra cuánto has usado de los límites de tus chats de IA y asistentes de programación, si vas a un ritmo que los agotará antes de que se reinicien y cuántos tokens usan tus conversaciones. Funciona en los sitios de chat con IA compatibles, y todo se queda en tu dispositivo.
 
 En cada chat
 • Una barra fina en el cuadro de mensaje con cada límite, su ritmo y una cuenta atrás hasta el reinicio. Toma los colores del propio sitio y lo sigue entre modo claro y oscuro.
@@ -118,7 +118,7 @@ TokenPulse es un proyecto independiente y no está afiliado a ninguna empresa de
 ```
 Connaissez vos limites d'IA avant de les atteindre.
 
-TokenPulse montre combien vous avez utilisé de vos limites de chat IA et d'assistants de code, si votre rythme vous mènera au bout avant chaque réinitialisation, et combien de jetons vos conversations consomment. Il fonctionne sur les sites de chat IA que vous choisissez d'activer, et tout reste sur votre appareil.
+TokenPulse montre combien vous avez utilisé de vos limites de chat IA et d'assistants de code, si votre rythme vous mènera au bout avant chaque réinitialisation, et combien de jetons vos conversations consomment. Il fonctionne sur les sites de chat IA pris en charge, et tout reste sur votre appareil.
 
 Dans chaque chat
 • Une fine barre dans la zone de message avec chaque limite, son rythme et un compte à rebours jusqu'à la réinitialisation. Elle reprend les couleurs du site et le suit entre mode clair et sombre.
@@ -155,7 +155,7 @@ TokenPulse est un projet indépendant, sans lien avec aucune entreprise d'IA.
 ```
 Kenne deine KI-Limits, bevor du sie erreichst.
 
-TokenPulse zeigt, wie viel deiner Limits für KI-Chats und Coding-Assistenten du verbraucht hast, ob du bei deinem Tempo vor dem Zurücksetzen an die Grenze stößt und wie viele Token deine Unterhaltungen verbrauchen. Es läuft auf den KI-Chatseiten, die du einschaltest, und alles bleibt auf deinem Gerät.
+TokenPulse zeigt, wie viel deiner Limits für KI-Chats und Coding-Assistenten du verbraucht hast, ob du bei deinem Tempo vor dem Zurücksetzen an die Grenze stößt und wie viele Token deine Unterhaltungen verbrauchen. Es läuft auf den unterstützten KI-Chatseiten, und alles bleibt auf deinem Gerät.
 
 In jedem Chat
 • Eine schmale Leiste im Nachrichtenfeld mit jedem Limit, seinem Tempo und einem Countdown bis zum Zurücksetzen. Sie übernimmt die Farben der Seite und folgt ihr zwischen hell und dunkel.
@@ -192,7 +192,7 @@ TokenPulse ist ein unabhängiges Projekt und mit keinem KI-Unternehmen verbunden
 ```
 Conheça seus limites de IA antes de atingi-los.
 
-O TokenPulse mostra quanto você já usou dos limites de chats de IA e assistentes de programação, se no seu ritmo eles vão acabar antes de cada reinício e quantos tokens suas conversas usam. Funciona nos sites de chat com IA que você escolher ativar, e tudo fica no seu dispositivo.
+O TokenPulse mostra quanto você já usou dos limites de chats de IA e assistentes de programação, se no seu ritmo eles vão acabar antes de cada reinício e quantos tokens suas conversas usam. Funciona nos sites de chat com IA compatíveis, e tudo fica no seu dispositivo.
 
 Em cada chat
 • Uma barra fina na caixa de mensagem com cada limite, seu ritmo e uma contagem regressiva até o reinício. Ela usa as cores do próprio site e acompanha o modo claro e escuro.
@@ -229,7 +229,7 @@ O TokenPulse é um projeto independente e não tem vínculo com nenhuma empresa 
 ```
 AI の上限に達する前に把握しましょう。
 
-TokenPulse は、AI チャットとコーディングアシスタントの上限をどれだけ使ったか、今のペースでリセット前に使い切りそうか、会話がどれだけのトークンを使っているかを表示します。オンにした AI チャットサイトだけで動作し、データはすべて端末内に残ります。
+TokenPulse は、AI チャットとコーディングアシスタントの上限をどれだけ使ったか、今のペースでリセット前に使い切りそうか、会話がどれだけのトークンを使っているかを表示します。対応する AI チャットサイトで動作し、データはすべて端末内に残ります。
 
 すべてのチャットで
 • メッセージ欄に細いバーを表示。各上限、ペース、リセットまでのカウントダウンを示します。サイトの配色に合わせ、ライトとダークの切り替えにも追従します。
@@ -266,7 +266,7 @@ TokenPulse は独立したプロジェクトであり、いかなる AI 企業�
 ```
 AI 한도에 닿기 전에 미리 확인하세요.
 
-TokenPulse는 AI 채팅과 코딩 어시스턴트 한도를 얼마나 썼는지, 지금 속도라면 초기화 전에 다 쓰게 되는지, 대화가 토큰을 얼마나 쓰는지 보여 줍니다. 켜기로 선택한 AI 채팅 사이트에서만 작동하며 모든 데이터는 기기에 남습니다.
+TokenPulse는 AI 채팅과 코딩 어시스턴트 한도를 얼마나 썼는지, 지금 속도라면 초기화 전에 다 쓰게 되는지, 대화가 토큰을 얼마나 쓰는지 보여 줍니다. 지원하는 AI 채팅 사이트에서 작동하며 모든 데이터는 기기에 남습니다.
 
 모든 채팅에서
 • 메시지 입력창 안의 얇은 막대에 각 한도, 사용 속도, 초기화까지 남은 시간이 표시됩니다. 사이트의 색을 따르고 라이트와 다크 모드 전환도 따라갑니다.
@@ -303,7 +303,7 @@ TokenPulse는 독립 프로젝트이며 어떤 AI 회사와도 제휴하지 않�
 ```
 在用完之前，先看清你的 AI 额度。
 
-TokenPulse 显示你已用掉多少 AI 聊天和编程助手的额度，按当前节奏是否会在每次重置前用完，以及你的对话用了多少令牌。它只在你选择开启的 AI 聊天网站上运行，所有数据都留在你的设备上。
+TokenPulse 显示你已用掉多少 AI 聊天和编程助手的额度，按当前节奏是否会在每次重置前用完，以及你的对话用了多少令牌。它在支持的 AI 聊天网站上运行，所有数据都留在你的设备上。
 
 在每个聊天中
 • 消息框内的一条细栏，显示每项额度、使用节奏和距离重置的倒计时。它沿用网站自己的配色，并随网站在浅色和深色之间切换。
@@ -340,7 +340,7 @@ TokenPulse 是独立项目，与任何 AI 公司均无关联。
 ```
 Знайте свои лимиты ИИ до того, как упрётесь в них.
 
-TokenPulse показывает, сколько вы израсходовали из лимитов ИИ-чатов и помощников для кода, успеете ли вы их исчерпать до сброса при нынешнем темпе и сколько токенов тратят ваши разговоры. Он работает на тех сайтах ИИ-чатов, которые вы включите, и всё остаётся на вашем устройстве.
+TokenPulse показывает, сколько вы израсходовали из лимитов ИИ-чатов и помощников для кода, успеете ли вы их исчерпать до сброса при нынешнем темпе и сколько токенов тратят ваши разговоры. Он работает на поддерживаемых сайтах ИИ-чатов, и всё остаётся на вашем устройстве.
 
 В каждом чате
 • Тонкая полоса в поле сообщения с каждым лимитом, его темпом и обратным отсчётом до сброса. Она берёт цвета самого сайта и следует за ним при смене светлой и тёмной темы.
@@ -377,7 +377,7 @@ TokenPulse является независимым проектом и не св
 ```
 Yapay zekâ limitlerine ulaşmadan önce onları bil.
 
-TokenPulse, yapay zekâ sohbet ve kodlama asistanı limitlerinden ne kadar kullandığını, bu hızla her biri sıfırlanmadan önce bitip bitmeyeceğini ve sohbetlerinin kaç token harcadığını gösterir. Yalnızca açmayı seçtiğin yapay zekâ sohbet sitelerinde çalışır ve her şey cihazında kalır.
+TokenPulse, yapay zekâ sohbet ve kodlama asistanı limitlerinden ne kadar kullandığını, bu hızla her biri sıfırlanmadan önce bitip bitmeyeceğini ve sohbetlerinin kaç token harcadığını gösterir. Desteklenen yapay zekâ sohbet sitelerinde çalışır ve her şey cihazında kalır.
 
 Her sohbette
 • Mesaj kutusunda her limiti, hızını ve sıfırlanmaya kalan süreyi gösteren ince bir çubuk. Sitenin kendi renklerini alır ve açık ile koyu mod arasında siteyi takip eder.
@@ -414,7 +414,7 @@ TokenPulse bağımsız bir projedir ve hiçbir yapay zekâ şirketiyle bağlant�
 ```
 Ketahui batas AI Anda sebelum mencapainya.
 
-TokenPulse menunjukkan berapa banyak batas chat AI dan asisten coding yang sudah Anda pakai, apakah laju Anda akan menghabiskannya sebelum tiap batas direset, dan berapa token yang dipakai percakapan Anda. Ekstensi ini bekerja di situs chat AI yang Anda pilih untuk diaktifkan, dan semuanya tetap di perangkat Anda.
+TokenPulse menunjukkan berapa banyak batas chat AI dan asisten coding yang sudah Anda pakai, apakah laju Anda akan menghabiskannya sebelum tiap batas direset, dan berapa token yang dipakai percakapan Anda. Ekstensi ini bekerja di situs chat AI yang didukung, dan semuanya tetap di perangkat Anda.
 
 Di setiap chat
 • Bilah tipis di kotak pesan dengan setiap batas, lajunya, dan hitung mundur sampai direset. Bilah ini mengikuti warna situs dan ikut berganti antara mode terang dan gelap.
