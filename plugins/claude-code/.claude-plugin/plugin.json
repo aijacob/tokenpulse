@@ -1,7 +1,7 @@
 {
   "name": "tokenpulse",
   "displayName": "TokenPulse",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Your Claude limits, pace, context and tokens above the prompt, and this chat handed to another AI in two clicks",
   "author": { "name": "Athul Iyju Jacob", "email": "aijacob@oldport.ae", "url": "https://github.com/aijacob" },
   "homepage": "https://github.com/aijacob/tokenpulse",

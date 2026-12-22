@@ -74,8 +74,31 @@
   // Hidden rather than removed: an old copy from before this fix puts back a box that disappears.
   const sweep = () => { for (const n of document.querySelectorAll(HOSTS)) if (!mine.has(n) && n.style.display !== 'none') n.style.setProperty('display', 'none', 'important'); };
   let retired = false;
+  // TokenPulse's Claude Code plugin draws a bar of its own above Claude's message box, in the app and
+  // on claude.ai. Where this extension shows its own, the plugin's steps aside so there is one bar.
+  // Only TokenPulse's is touched, by the plugin name on its buttons; other plugins' rows stay.
+  const yielded = new Set();
+  function pluginBar(step) {
+    for (const n of yielded) if (!step || !n.isConnected) { n.style.removeProperty('display'); yielded.delete(n); }
+    if (!step || provider !== 'claude') return;
+    for (const row of document.querySelectorAll('[data-plugin-drawn="AbovePrompt"]')) {
+      if (!row.shadowRoot?.querySelector('[data-press-plugin="tokenpulse"]')) continue;
+      const site = row.closest('[data-engine-site]');
+      // The frame around the rows goes too when there is no other plugin's row in it: the site, and
+      // the padded box claude.ai draws around it.
+      let box = row;
+      if (site && site.querySelectorAll('[data-plugin-drawn]').length === 1) {
+        const frame = site.parentElement;
+        box = frame && frame !== document.body && frame.children.length === 1 && !frame.hasAttribute('data-composer-block-stack') ? frame : site;
+      }
+      for (const n of yielded) if (n !== box && n.contains(row)) { n.style.removeProperty('display'); yielded.delete(n); }
+      if (box.style.display !== 'none') box.style.setProperty('display', 'none', 'important');
+      yielded.add(box);
+    }
+  }
   const retire = () => {
     retired = true;
+    pluginBar(false);
     for (const n of document.querySelectorAll(HOSTS)) if (mine.has(n)) n.remove();
   };
   sweep();
@@ -601,10 +624,11 @@
       // Cursor's dashboard has no chat: only the left-panel section shows there.
       const off = QUIET || P.show === false || (P.hideOn || []).includes(provider);
       const docked = drawDocks(off);
-      if (dismissed) return;
+      if (dismissed) { pluginBar(docked); return; }
       // With the bar in the message box, the floating pill steps aside; it returns if the box can't be found.
       const hidden = off || (P.placement !== 'floating' && docked);
       box.classList.toggle('hide', hidden);
+      pluginBar(showing());
       if (hidden) return;
       box.classList.toggle('small', P.size === 'small');
       applyTheme(P.look !== 'app');
@@ -1425,6 +1449,8 @@
       return wrap;
     }
 
+    // Whether the limits are on screen, in the message box or in the floating pill.
+    const showing = () => !!docks.bar?.host.isConnected || (!!state && !dismissed && box.isConnected && !box.classList.contains('hide'));
     // Draws or removes both docks. Returns true when the bar sits in the message box.
     function drawDocks(off) {
       const P = state.pill || {};
@@ -1508,6 +1534,7 @@
       const off = QUIET || P.show === false || (P.hideOn || []).includes(provider);
       const barGone = P.placement !== 'floating' && !off && !docks.bar?.host.isConnected;
       const sideGone = P.sidebar !== false && !docks.side?.host.isConnected;
+      pluginBar(showing());
       if (!barGone && !sideGone) { placeTop(); return; }
       const docked = drawDocks(off);
       if (docked !== lastDocked) { lastDocked = docked; render(); }

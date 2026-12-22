@@ -44,6 +44,20 @@ export function elapsed(limit: Limit, now: number): number | null {
 }
 export const paceOf = (limit: Limit, now: number): Pace => paceStatus(limit.used, elapsed(limit, now))
 
+/**
+ * What fits on one row of the bar, the least needed left out first. Widths are in cells; the app's were
+ * measured on claude.ai, where text is proportional and buttons are padded (one cell is about 8.4 px).
+ */
+export function barParts(limits: number, hasContext: boolean, room: number, isTerminal: boolean): { switchAI: boolean; bars: boolean; resets: boolean; pace: boolean } {
+  const w = isTerminal ? { limit: 13, bar: 7, reset: 7, context: 13, details: 9, switchAI: 11, pace: 15 } : { limit: 12, bar: 7, reset: 6.5, context: 12.5, details: 9.5, switchAI: 11.5, pace: 8.5 }
+  let left = room - limits * w.limit - (hasContext ? w.context : 0) - w.details
+  const take = (need: number) => left >= need && ((left -= need), true)
+  const switchAI = take(w.switchAI)
+  const bars = switchAI && take(limits * w.bar)
+  const resets = bars && take(limits * w.reset)
+  return { switchAI, bars, resets, pace: resets && limits > 0 && take(w.pace) }
+}
+
 /** One word for all the limits: the fastest one decides. Null while none can be judged. */
 export function barPace(limits: Limit[], now: number): { text: string; isFast: boolean } | null {
   const all = limits.map(l => paceOf(l, now))
