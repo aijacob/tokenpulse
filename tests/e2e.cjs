@@ -10,6 +10,8 @@ const OUT = process.argv[2] || path.join(require('os').tmpdir(), 'tokenpulse-sho
 fs.mkdirSync(OUT, { recursive: true });
 execSync(`rm -rf ${EXT} && cp -r ${SRC} ${EXT}`);
 const man = JSON.parse(fs.readFileSync(`${EXT}/manifest.json`));
+// The fixed development id the companion test below trusts, as in the unpacked build.
+man.key = fs.readFileSync(path.join(SRC, 'scripts', 'dev-key.txt'), 'utf8').trim();
 man.host_permissions = [...(man.host_permissions || []), ...(man.optional_host_permissions || [])]; // pre-granted for the test only
 man.permissions = [...man.permissions, 'nativeMessaging'];
 const FAKE_HOME = process.env.TP_FAKE_HOME || '';

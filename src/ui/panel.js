@@ -2,6 +2,7 @@ import { tr, trn, N_, listOf, locale, loadLanguage, applyDocument } from '../lib
 import { dollars } from '../lib/prices.js';
 import { h, s, mount } from '../lib/dom.js';
 import { byId } from '../lib/providers.js';
+import { canOpenSide, openSide } from '../lib/sidepanel.js';
 import { PACE_TEXT } from '../lib/pace.js';
 import {
   ask, applyLook, themeButton, tokens, pct, pts, clock, duration, ago, icon, logo, meterRow, seg, chatUrl, tip, hideTip, beatingLogo, rings,
@@ -31,12 +32,11 @@ let focusRing = null;   // which ring the pointer or keyboard is on
 
 function tools() {
   const list = [];
-  if (!side && chrome.sidePanel?.open) {
+  if (!side && canOpenSide()) {
     list.push(h('button', {
       class: 'icon-btn', title: tr('Open in the side panel'), 'aria-label': tr('Open in the side panel'),
       onclick: async () => {
-        const win = await chrome.windows.getCurrent();
-        await chrome.sidePanel.open({ windowId: win.id });
+        await openSide();
         window.close();
       },
     }, icon('panel')));

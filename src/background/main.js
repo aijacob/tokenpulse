@@ -1,6 +1,7 @@
 // TokenPulse service worker: routing, sites, alarms, badge and the on-page pill.
 
 import * as db from './db.js';
+import { popupOnToolbarClick } from '../lib/sidepanel.js';
 import * as claude from './claude.js';
 import { recordGrok, noteGrokModel, refreshGrok, recordChatGPT } from './quotas.js';
 import { refreshCursor } from './cursor.js';
@@ -842,7 +843,7 @@ chrome.runtime.onInstalled.addListener((details) => {
   safely(async () => {
     if (!(await db.get('settings'))) await saveSettings({});
     await startUp();
-    if (chrome.sidePanel?.setPanelBehavior) chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
+    popupOnToolbarClick();
     if (details.reason === 'install') await chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html#welcome') });
   }, 'install');
 });

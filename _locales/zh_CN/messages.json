@@ -4,5 +4,8 @@
   },
   "extDescription": {
     "message": "查看 AI 聊天和编程额度已用多少、使用节奏以及各额度何时重置。数据仅保存在你的设备上，保护隐私。"
+  },
+  "commandOpen": {
+    "message": "打开 TokenPulse"
   }
 }

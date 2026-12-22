@@ -1,7 +1,9 @@
 // Builds the files to publish: node scripts/pack.mjs
 //   dist/tokenpulse-<version>.zip            the extension for the Chrome, Edge and Opera stores
 //                                           (no manifest key: each store gives its own id)
-//   dist/tokenpulse-<version>-unpacked.zip   the same with the key and the companion, for "Load unpacked"
+//   dist/tokenpulse-<version>-unpacked.zip   the same plus the companion and the key from
+//                                           scripts/dev-key.txt, for "Load unpacked" (keeps one fixed
+//                                           id, which the companion trusts)
 //   dist/tokenpulse-<version>-firefox.zip    the Firefox build for addons.mozilla.org
 //   dist/tokenpulse-companion.zip            the companion for coding agents
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, renameSync } from 'node:fs';
@@ -18,12 +20,13 @@ const v = manifest.version;
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(DIST);
 
-function build(name, edit, extra = []) {
+function build(name, edit, extra = [], fix = (dir) => rmSync(join(dir, 'src/lib/sidepanel.firefox.js'))) {
   const dir = join(DIST, name);
   mkdirSync(dir);
   for (const f of [...KEEP, ...extra]) cpSync(join(ROOT, f), join(dir, f), { recursive: true });
   // Opera's store accepts only files with known extensions.
   renameSync(join(dir, 'LICENSE'), join(dir, 'LICENSE.txt'));
+  fix(dir);
   const m = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
   edit(m);
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify(m, null, 2) + '\n');
@@ -31,13 +34,15 @@ function build(name, edit, extra = []) {
   rmSync(dir, { recursive: true });
 }
 
-build(`tokenpulse-${v}`, (m) => { delete m.key; });
-build(`tokenpulse-${v}-unpacked`, () => {}, ['companion']);
+// manifest.json carries no "key": stores give their own id and reject packages that set one.
+const DEV_KEY = readFileSync(join(ROOT, 'scripts', 'dev-key.txt'), 'utf8').trim();
+build(`tokenpulse-${v}`, () => {});
+build(`tokenpulse-${v}-unpacked`, (m) => { m.key = DEV_KEY; }, ['companion']);
 
 // Firefox: an event page instead of a service worker, its own add-on id, a sidebar instead of
-// Chrome's side panel, and the data collection declaration addons.mozilla.org asks for.
+// Chrome's side panel (sidepanel.firefox.js replaces sidepanel.js), and the data collection
+// declaration addons.mozilla.org asks for.
 build(`tokenpulse-${v}-firefox`, (m) => {
-  delete m.key;
   delete m.minimum_chrome_version;
   delete m.side_panel;
   m.permissions = m.permissions.filter((p) => p !== 'sidePanel');
@@ -46,11 +51,13 @@ build(`tokenpulse-${v}-firefox`, (m) => {
   m.browser_specific_settings = {
     gecko: {
       id: 'tokenpulse@oldport.ae',
-      strict_min_version: '128.0',
+      // 140 is the first Firefox (and an ESR) that reads data_collection_permissions.
+      strict_min_version: '140.0',
       data_collection_permissions: { required: ['none'] },
     },
+    gecko_android: { strict_min_version: '142.0' },
   };
-});
+}, [], (dir) => renameSync(join(dir, 'src/lib/sidepanel.firefox.js'), join(dir, 'src/lib/sidepanel.js')));
 
 const comp = join(DIST, 'tokenpulse-companion');
 mkdirSync(comp);

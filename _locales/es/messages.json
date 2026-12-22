@@ -4,5 +4,8 @@
   },
   "extDescription": {
     "message": "Mira cuánto has usado de tus límites de chat y programación con IA, tu ritmo y cuándo se reinicia cada uno. Privado, en tu equipo."
+  },
+  "commandOpen": {
+    "message": "Abrir TokenPulse"
   }
 }

@@ -124,7 +124,94 @@ const inst = readFileSync(join(ROOT, 'companion', 'install.mjs'), 'utf8');
 if (!/allowed_origins/.test(inst) || /allowed_origins:\s*\[\s*['"]\*/.test(inst)) { fail('companion must be limited to TokenPulse extension ids'); compClean = false; }
 if (/execSync\(|shell:\s*true/.test(inst)) { fail('installer must not run commands through a shell'); compClean = false; }
 if (compClean) pass(`Companion (${comp.length} files): no network modules, no eval, child processes only to ask Codex and to register with the browser, limited to TokenPulse ids`);
-if (!m.key) fail('manifest.key missing: the companion needs a fixed extension id'); else pass('Fixed extension id, so the companion can trust exactly one extension');
+const pack = readFileSync(join(ROOT, 'scripts', 'pack.mjs'), 'utf8');
+const devKey = (() => { try { return readFileSync(join(ROOT, 'scripts', 'dev-key.txt'), 'utf8').trim(); } catch { return ''; } })();
+if (!/^MII[A-Za-z0-9+/=]{300,}$/.test(devKey) || !/m\.key = DEV_KEY/.test(pack)) fail('The unpacked build must add the fixed key from scripts/dev-key.txt, so the companion can trust one id');
+else pass('Unpacked build keeps one fixed extension id for the companion; store builds carry none');
+
+// ---------- store policy (Chrome Web Store, Edge, Opera, Firefox) ----------
+
+const store = [];
+const sfail = (msg) => { store.push(msg); fail(msg); };
+
+// Stores assign their own id and reject a package that sets one.
+if ('key' in m) sfail('manifest.json has a "key": stores reject it. Keep it in scripts/dev-key.txt for the unpacked build only');
+if ('update_url' in m) sfail('manifest.json has an update_url: store items must update from the store');
+if (!/^\d+(\.\d+){0,3}$/.test(m.version) || m.version.split('.').some((n) => +n > 65535)) sfail(`Version ${m.version} is not 1 to 4 numbers of at most 65535`);
+if (!m.minimum_chrome_version || +m.minimum_chrome_version < 116) sfail('minimum_chrome_version must be at least 116 (chrome.sidePanel.open)');
+if (!/^https:\/\//.test(m.homepage_url || '')) sfail('homepage_url should point to the project page');
+
+// Every permission is used, and every API that needs one has it.
+const code = (() => {
+  const out = [];
+  const walk = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else if (/\.(js|mjs)$/.test(n)) out.push(readFileSync(p, 'utf8')); } };
+  walk(join(ROOT, 'src'));
+  return out.join('\n');
+})();
+const NEEDS = { alarms: /chrome\.alarms\./, notifications: /chrome\.notifications\./, scripting: /chrome\.scripting\./, sidePanel: /chrome\.sidePanel\./, nativeMessaging: /chrome\.runtime\.(sendNativeMessage|connectNative)\(/, storage: /chrome\.storage\.(local|sync|session|managed)\b/, cookies: /chrome\.cookies\./, webRequest: /chrome\.webRequest\./, downloads: /chrome\.downloads\./, contextMenus: /chrome\.contextMenus\./, offscreen: /chrome\.offscreen\./, identity: /chrome\.identity\./, history: /chrome\.history\./, bookmarks: /chrome\.bookmarks\./ };
+const declared = [...(m.permissions || []), ...(m.optional_permissions || [])];
+const unused = declared.filter((p) => NEEDS[p] && !NEEDS[p].test(code));
+const missing = Object.entries(NEEDS).filter(([p, re]) => re.test(code.replace(/^\s*\/\/.*$/gm, '')) && !declared.includes(p)).map(([p]) => p);
+if (unused.length) sfail(`Permissions declared but never used: ${unused.join(', ')}`);
+if (missing.length) sfail(`APIs used without their permission: ${missing.join(', ')}`);
+
+// Every message the manifest names exists in every language, within the stores' lengths.
+const used = [...JSON.stringify(m).matchAll(/__MSG_(\w+)__/g)].map((x) => x[1]);
+const locDir = join(ROOT, '_locales');
+const locales = readdirSync(locDir);
+if (!locales.includes(m.default_locale || '')) sfail(`default_locale ${m.default_locale} has no _locales folder`);
+for (const c of locales) {
+  let msgs = {};
+  try { msgs = JSON.parse(readFileSync(join(locDir, c, 'messages.json'), 'utf8')); } catch { sfail(`_locales/${c}/messages.json is not valid JSON`); continue; }
+  for (const k of used) if (!msgs[k]?.message) sfail(`_locales/${c} is missing ${k}`);
+  if ((msgs.extName?.message || '').length > 75) sfail(`_locales/${c} name is longer than 75 characters`);
+  if ((msgs.extDescription?.message || '').length > 132) sfail(`_locales/${c} summary is longer than 132 characters`);
+}
+if ((m.short_name || '').length > 12) sfail('short_name is longer than 12 characters');
+if (m.commands && Object.values(m.commands).some((c) => c.description && !/^__MSG_\w+__$/.test(c.description))) sfail('Shortcut descriptions should come from _locales so they are translated');
+
+// Icons exist at the sizes they claim (PNG width and height from the IHDR header).
+const pngSize = (f) => { const b = readFileSync(join(ROOT, f)); return b.toString('ascii', 1, 4) === 'PNG' ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null; };
+for (const [size, f] of [...Object.entries(m.icons || {}), ...Object.entries(m.action?.default_icon || {})]) {
+  let wh = null;
+  try { wh = pngSize(f); } catch { sfail(`Icon ${f} is missing`); continue; }
+  if (!wh || wh[0] !== +size || wh[1] !== +size) sfail(`Icon ${f} should be ${size}x${size} PNG, is ${wh ? wh.join('x') : 'not a PNG'}`);
+}
+if (!m.icons?.['128']) sfail('A 128x128 icon is required by the stores');
+
+// Every file the manifest points at is in the package.
+const KEEP = (pack.match(/const KEEP = \[([^\]]+)\]/) || [])[1]?.match(/'([^']+)'/g)?.map((x) => x.slice(1, -1)) || [];
+const refs = [m.background?.service_worker, m.action?.default_popup, m.options_ui?.page, m.side_panel?.default_path?.split('?')[0], ...Object.values(m.icons || {})].filter(Boolean);
+for (const r of refs) {
+  if (!KEEP.some((k) => r === k || r.startsWith(`${k}/`))) sfail(`${r} is not copied into the package by scripts/pack.mjs`);
+  try { statSync(join(ROOT, r)); } catch { sfail(`${r} does not exist`); }
+}
+if (KEEP.some((k) => /^(tests|docs|scripts|node_modules|dist|\.)/.test(k))) sfail('The package must not include tests, docs, scripts or build output');
+
+// No stray files that reviewers flag: source maps, OS clutter, archives, keys.
+const stray = [];
+const walkAll = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walkAll(p); else if (/\.(map|pem|crx|zip|log)$|^\.DS_Store$|^Thumbs\.db$|^desktop\.ini$|^\.env/.test(n)) stray.push(relative(ROOT, p)); } };
+for (const k of KEEP) { try { if (statSync(join(ROOT, k)).isDirectory()) walkAll(join(ROOT, k)); } catch { /* optional folder */ } }
+if (stray.length) sfail(`Files that should not ship: ${stray.join(', ')}`);
+
+// Pages load only their own scripts and styles.
+const pages = [];
+const walkHtml = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walkHtml(p); else if (n.endsWith('.html')) pages.push(p); } };
+walkHtml(join(ROOT, 'src'));
+for (const p of pages) {
+  const html = readFileSync(p, 'utf8');
+  if (/<script(?![^>]*\bsrc=)[^>]*>\s*\S/.test(html)) sfail(`${relative(ROOT, p)} has an inline script, which MV3 blocks`);
+  if (/<(script|link)[^>]+(src|href)=["'](https?:)?\/\//.test(html)) sfail(`${relative(ROOT, p)} loads a script or style from another site`);
+  if (/\son[a-z]+=["']/.test(html)) sfail(`${relative(ROOT, p)} has an inline event handler, which MV3 blocks`);
+}
+
+// Third-party code ships with its licence.
+for (const lic of ['vendor/gpt-tokenizer-LICENSE.txt', 'fonts/OFL.txt']) { try { statSync(join(ROOT, lic)); } catch { sfail(`${lic} is missing`); } }
+
+// The Firefox build declares its id, minimum version and data collection.
+if (!/gecko:\s*\{[\s\S]*?id:[\s\S]*?strict_min_version[\s\S]*?data_collection_permissions/.test(pack)) sfail('The Firefox build must set gecko id, strict_min_version and data_collection_permissions');
+
+if (!store.length) pass('Store policy: no key or update_url, every permission used, all languages complete, icons at their sizes, package holds only what it needs, no inline or remote scripts, licences included');
 
 // ---------- vendored code ----------
 
