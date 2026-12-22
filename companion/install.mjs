@@ -80,14 +80,17 @@ function install() {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   for (const f of FILES) copyFileSync(join(here, f), join(dir, f));
 
-  // A small launcher that runs the companion with this exact Node.js.
+  // A small launcher that runs the companion with this exact Node.js. Paths are quoted so that
+  // characters the shell gives a meaning to (%, $, `, ') stay part of the path.
+  const forCmd = (p) => `"${p.replace(/%/g, '%%')}"`;
+  const forSh = (p) => `'${p.replace(/'/g, `'\\''`)}'`;
   let launcher;
   if (process.platform === 'win32') {
     launcher = join(dir, 'tokenpulse-host.cmd');
-    writeFileSync(launcher, `@echo off\r\n"${process.execPath}" "%~dp0host.mjs" %*\r\n`);
+    writeFileSync(launcher, `@echo off\r\n${forCmd(process.execPath)} "%~dp0host.mjs"\r\n`);
   } else {
     launcher = join(dir, 'tokenpulse-host.sh');
-    writeFileSync(launcher, `#!/bin/sh\nexec "${process.execPath}" "${join(dir, 'host.mjs')}" "$@"\n`);
+    writeFileSync(launcher, `#!/bin/sh\nexec ${forSh(process.execPath)} ${forSh(join(dir, 'host.mjs'))}\n`);
     chmodSync(launcher, 0o755);
   }
 

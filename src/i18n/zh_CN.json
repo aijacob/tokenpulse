@@ -868,6 +868,7 @@
  "claude.ai reports no usage limits for this plan.": "claude.ai 没有报告此套餐的用量限制。",
  "claude.ai says you are signed out. These figures are older.": "claude.ai 显示你已退出登录。这些数据是之前的。",
  "claude.ai's context window for this model, from support.claude.com.": "claude.ai 上此模型的上下文窗口，来自 support.claude.com。",
+ "cursor.com receives this chat as part of a link, and the link stays in your browser history. Choose Cursor again to go ahead.": "cursor.com 会通过链接收到此对话，该链接会保留在你的浏览器历史记录中。再次选择 Cursor 即可继续。",
  "draft": "草稿",
  "earned this week": "本周已获得",
  "for context": "作为背景",

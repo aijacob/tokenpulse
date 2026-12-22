@@ -129,6 +129,42 @@ const devKey = (() => { try { return readFileSync(join(ROOT, 'scripts', 'dev-key
 if (!/^MII[A-Za-z0-9+/=]{300,}$/.test(devKey) || !/m\.key = DEV_KEY/.test(pack)) fail('The unpacked build must add the fixed key from scripts/dev-key.txt, so the companion can trust one id');
 else pass('Unpacked build keeps one fixed extension id for the companion; store builds carry none');
 
+// ---------- hardening that must not slip back ----------
+
+{
+  const read = (f) => readFileSync(join(ROOT, f), 'utf8');
+  const before = problems.length;
+  // One tokenizer entry point, so a message with a special token can't stop the counting.
+  for (const f of files) if (/vendor\/o200k\.js/.test(readFileSync(f, 'utf8')) && relative(ROOT, f).replace(/\\/g, '/') !== 'src/lib/count.js') fail(`${relative(ROOT, f)} should count through src/lib/count.js`);
+  if ((read('src/background/net.js').match(/await isOn\(provider\)/g) || []).length < 2) fail('net.js must refuse every request to a site that is turned off');
+  if (!/type: 'tp:stop'/.test(read('src/background/main.js')) || !/'tp:stop'/.test(read('src/content/content.js'))) fail('Turning a site off must stop its open tabs');
+  if (!/Object\.create\(null\)/.test(read('companion/summary.mjs'))) fail('companion/summary.mjs must key names from logs in maps without a prototype');
+  if (!/maxOutputLength/.test(read('companion/readers.mjs'))) fail('companion/readers.mjs must limit how far a compressed log can unpack');
+  if (!/NoDefaultCurrentDirectoryInExePath/.test(read('companion/codex-limits.mjs'))) fail('companion must not look for codex in the current folder');
+  if (problems.length === before) pass('Hardening in place: one tokenizer entry point, no requests to sites that are off, open tabs stop, safe maps and limits in the companion');
+}
+
+// Workflows: actions pinned to a commit, no values pasted into shell code, writing only where needed.
+{
+  const before = problems.length;
+  const dir = join(ROOT, '.github', 'workflows');
+  for (const f of readdirSync(dir)) {
+    const y = readFileSync(join(dir, f), 'utf8');
+    for (const [, u] of y.matchAll(/uses:\s*(\S+)/g)) if (!/@[0-9a-f]{40}$/.test(u)) fail(`${f}: ${u} is not pinned to a commit`);
+    if (/\bnpx\s/.test(y)) fail(`${f}: npx downloads a tool at run time; use .github/tools and its lockfile`);
+    if (!/^permissions:\n  contents: read$/m.test(y)) fail(`${f}: the default permission should be contents: read`);
+    let inRun = -1;
+    y.split('\n').forEach((line, i) => {
+      const indent = line.search(/\S/);
+      if (indent < 0) return;
+      const run = line.match(/^(\s*(?:- )?)run:/);
+      if (run) inRun = run[1].length; else if (inRun >= 0 && indent <= inRun) inRun = -1;
+      if (inRun >= 0 && line.includes('${{')) fail(`${f}:${i + 1} puts a workflow value straight into a shell command; pass it through env`);
+    });
+  }
+  if (problems.length === before) pass('Workflows: actions pinned to commits, tools from a lockfile, read-only by default, no values pasted into shell code');
+}
+
 // ---------- store policy (Chrome Web Store, Edge, Opera, Firefox) ----------
 
 const store = [];

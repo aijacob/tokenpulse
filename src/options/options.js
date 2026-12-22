@@ -375,7 +375,8 @@ function dataSection() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const stamp = () => new Date().toISOString().slice(0, 10);
-  const cell = (v) => { const t = String(v ?? ''); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/"/g, '""').replace(/^([=+\-@])/, "'$1")}"` : t; };
+  // Text that a spreadsheet would run as a formula gets a leading apostrophe.
+  const cell = (v) => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`; return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const del = h('button', { class: 'btn danger' }, tr('Delete all history'));
   del.addEventListener('click', async () => {
     if (del.dataset.armed !== '1') {

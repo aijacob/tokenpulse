@@ -40,7 +40,8 @@ function readText(path) {
   const buf = readFileSync(path);
   if (path.endsWith('.zst')) {
     if (typeof zlib.zstdDecompressSync !== 'function') return null;
-    try { return zlib.zstdDecompressSync(buf).toString('utf8'); } catch { return null; }
+    // A small compressed file can unpack to any size, so the same limit applies to what comes out.
+    try { return zlib.zstdDecompressSync(buf, { maxOutputLength: MAX_FILE_BYTES }).toString('utf8'); } catch { return null; }
   }
   return buf.toString('utf8');
 }

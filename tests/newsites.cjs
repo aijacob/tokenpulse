@@ -114,6 +114,12 @@ textarea { width: 100%; min-height: 56px; background: none; border: 0; color: #f
   const top = k.locator('tokenpulse-top');
   await top.locator('.chip').click();
   await k.waitForTimeout(400);
+  // The first choice only explains that cursor.com receives the text in a link; the second one sends.
+  const tabsBefore = ctx.pages().length;
+  await top.locator('button.act', { hasText: 'Cursor' }).click();
+  await k.waitForTimeout(800);
+  console.log('cursor asks first', ctx.pages().length === tabsBefore, await top.locator('.tnote').innerText().catch(() => 'no note'));
+  await k.screenshot({ path: `${OUT}/kimi-cursor-notice.png` });
   const opened = ctx.waitForEvent('page');
   await top.locator('button.act', { hasText: 'Cursor' }).click();
   const c = await opened;

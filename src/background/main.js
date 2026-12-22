@@ -9,11 +9,12 @@ import * as agents from './agents.js';
 import * as status from './status.js';
 import { countMessage, setContext, prune, totalsFor, sum, localDay } from './tokens.js';
 import { fire } from './notify.js';
+import { setGate } from './net.js';
 import { vet } from './validate.js';
 import { claudeContext } from './context.js';
 import { loadLanguage, tableFor, resolveLanguage, dirOf, tr, N_, locale } from '../lib/i18n.js';
 import * as transfer from './transfer.js';
-import { countTokens } from '../../vendor/o200k.js';
+import { countTokens } from '../lib/count.js';
 import { priceFor } from '../lib/prices.js';
 import { normalize } from '../lib/settings.js';
 import { PROVIDERS, PROVIDER_IDS, byId, chatUrl } from '../lib/providers.js';
@@ -52,6 +53,8 @@ async function enabledProviders() {
   const skip = new Set(Array.isArray(off) ? off : []);
   return PROVIDERS.filter((p) => !skip.has(p.id) && p.matches.every((m) => origins.includes(m))).map((p) => p.id);
 }
+
+setGate(async (id) => (await enabledProviders()).includes(id));
 
 function setOff(id, isOff) {
   return db.update('sites:off', (list) => {
@@ -631,7 +634,7 @@ async function handlePage(msg, v, sender) {
         const name = byId(p)?.name || 'AI';
         await fire(s, `longchat|${p}|${msg.chatId}|${step}`,
           step === 2 ? tr('Very long $1 chat: about $2k tokens', name, Math.round(msg.tokens / 1000).toLocaleString(locale())) : tr('Long $1 chat: about $2k tokens', name, Math.round(msg.tokens / 1000).toLocaleString(locale())),
-          tr('$1Each reply makes $2 read the whole conversation again, so long chats use your limits faster. A new chat that starts with a short summary goes further.', msg.title ? `"${String(msg.title).slice(0, 60)}". ` : '', name));
+          tr('$1Each reply makes $2 read the whole conversation again, so long chats use your limits faster. A new chat that starts with a short summary goes further.', msg.title && !s.privacy ? `"${String(msg.title).slice(0, 60)}". ` : '', name));
       }
       return { ok: true };
     }
@@ -713,9 +716,9 @@ async function handlePage(msg, v, sender) {
       return { ok: true, lang: code, dir: dirOf(code), table: await tableFor(code) };
     }
     case 'tp:pending':
-      return { ok: true, ...transfer.take(v.tabId) };
+      return { ok: true, ...transfer.take(v.tabId, p) };
     case 'tp:return':
-      return { ok: await transfer.back(v.tabId, msg.text) };
+      return { ok: await transfer.back(v.tabId, msg.text, p) };
     case 'tp:open':
       await chrome.tabs.create({ url: chrome.runtime.getURL(msg.what === 'settings' ? 'src/options/options.html' : 'src/dashboard/dashboard.html') });
       return { ok: true };
@@ -761,7 +764,9 @@ async function handleExtension(msg) {
       return fullState();
     }
     case 'ui:set-settings': {
+      const before = (await getSettings()).retentionDays;
       const s = await saveSettings(msg.settings);
+      if (s.retentionDays < before) await safely(() => prune(s.retentionDays), 'prune');
       await ensurePoll();
       await schedulePeakAlarms();
       await scheduleRecap();
@@ -784,6 +789,8 @@ async function handleExtension(msg) {
       if (!p) return { ok: false };
       await setOff(p.id, true);
       await unregisterProvider(p.id);
+      // Tabs already open on it stop reading now, not at their next reload.
+      for (const t of await chrome.tabs.query({ url: p.matches }).catch(() => [])) chrome.tabs.sendMessage(t.id, { type: 'tp:stop' }, { frameId: 0 }).catch(() => {});
       changed();
       return { ok: true };
     }
@@ -818,7 +825,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     const enabled = await enabledProviders();
     const v = vet(msg, sender, enabled);
-    if (!v.ok) return null;
+    // A tab still running on a site that is off, or that Chrome no longer allows, is told to stop.
+    if (!v.ok) return v.off ? { stop: true } : null;
     return v.kind === 'extension' ? handleExtension(msg) : handlePage(msg, v, sender);
   })().then(sendResponse, () => sendResponse(null));
   return true;

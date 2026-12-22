@@ -937,6 +937,7 @@
  "claude.ai reports no usage limits for this plan.": "لا يعرض claude.ai حدود استخدام لهذه الخطة.",
  "claude.ai says you are signed out. These figures are older.": "يفيد claude.ai بأنك سجّلت الخروج. هذه الأرقام أقدم.",
  "claude.ai's context window for this model, from support.claude.com.": "نافذة سياق claude.ai لهذا النموذج، من support.claude.com.",
+ "cursor.com receives this chat as part of a link, and the link stays in your browser history. Choose Cursor again to go ahead.": "يتلقى cursor.com هذه المحادثة كجزء من رابط، ويبقى الرابط في سجل متصفحك. اختر Cursor مرة أخرى للمتابعة.",
  "draft": "مسودة",
  "earned this week": "حُصل عليه هذا الأسبوع",
  "for context": "للسياق",

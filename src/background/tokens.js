@@ -6,7 +6,7 @@
 // never leaves this browser and cannot be exported), so not even the hash can be matched
 // against a guessed message elsewhere.
 
-import { countTokens } from '../../vendor/o200k.js';
+import { countTokens } from '../lib/count.js';
 import * as db from './db.js';
 import { fire } from './notify.js';
 import { budgetPace, dayElapsed } from '../lib/pace.js';
@@ -76,11 +76,20 @@ export async function countMessage(provider, msg, settings) {
       row.last = now;
       if (msg.title) row.title = msg.title;
       chats[k] = row;
-      return chats;
+      return trimChats(chats);
     }, {});
   }
   await checkBudgets(provider, settings);
   return { tokens, counted: add > 0 || isNew };
+}
+
+// Chat ids come from the page's address, so the list has a ceiling: the chats used longest ago go first.
+const CHATS_MAX = 3000;
+function trimChats(chats) {
+  const keys = Object.keys(chats);
+  if (keys.length <= CHATS_MAX) return chats;
+  for (const k of keys.sort((a, b) => (chats[a].last || 0) - (chats[b].last || 0)).slice(0, keys.length - CHATS_MAX)) delete chats[k];
+  return chats;
 }
 
 export async function setContext(provider, msg) {
@@ -93,7 +102,7 @@ export async function setContext(provider, msg) {
     row.contextMsgs = msg.messages;
     if (msg.title) row.title = msg.title;
     chats[k] = row;
-    return chats;
+    return trimChats(chats);
   }, {});
 }
 
@@ -150,5 +159,12 @@ export async function prune(retentionDays) {
     for (const [k, v] of Object.entries(chats)) if ((v.last || 0) < cutoff) delete chats[k];
     return chats;
   }, {});
+  // What each Claude reply cost is history too: it holds chat ids and titles.
+  for (const key of await db.keys()) {
+    if (typeof key !== 'string') continue;
+    if (key.startsWith('claude:turns:')) await db.update(key, (t) => (Array.isArray(t) ? t.filter((x) => (x.t || 0) >= cutoff) : null), []);
+    else if (key.startsWith('claude:seen:')) await db.update(key, (v) => (v && v.at >= cutoff ? v : null));
+    else if (key.startsWith('claude:open:')) await db.update(key, (v) => (v && v.startedAt >= cutoff ? v : null));
+  }
   await db.seenPrune(cutoff);
 }

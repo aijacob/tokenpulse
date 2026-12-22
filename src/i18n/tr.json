@@ -876,6 +876,7 @@
  "claude.ai reports no usage limits for this plan.": "claude.ai bu plan için kullanım limiti bildirmiyor.",
  "claude.ai says you are signed out. These figures are older.": "claude.ai oturumunuzun kapalı olduğunu söylüyor. Bu rakamlar daha eski.",
  "claude.ai's context window for this model, from support.claude.com.": "support.claude.com'a göre claude.ai'nin bu model için bağlam penceresi.",
+ "cursor.com receives this chat as part of a link, and the link stays in your browser history. Choose Cursor again to go ahead.": "cursor.com bu sohbeti bir bağlantının parçası olarak alır ve bağlantı tarayıcı geçmişinizde kalır. Devam etmek için Cursor'ı yeniden seçin.",
  "draft": "taslak",
  "earned this week": "bu hafta kazanıldı",
  "for context": "bağlam için",

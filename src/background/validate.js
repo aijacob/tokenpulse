@@ -60,7 +60,7 @@ function check(shape, msg) {
     if (!test(msg[k])) return `bad field ${k}`;
   }
   for (const k of Object.keys(msg)) {
-    if (k !== 'type' && !(k in shape)) return `unexpected field ${k}`;
+    if (k !== 'type' && !Object.hasOwn(shape, k)) return `unexpected field ${k}`;
   }
   return null;
 }
@@ -81,8 +81,9 @@ export function vet(msg, sender, enabled) {
   // A content script: must be the top frame of a tab on an enabled AI site.
   if (!sender.tab || sender.frameId !== 0) return { ok: false, reason: 'not a top frame' };
   const provider = providerForUrl(sender.url || sender.tab.url || '');
-  if (!provider || !enabled.includes(provider.id)) return { ok: false, reason: 'site not enabled' };
-  const shape = FROM_PAGE[msg.type];
+  if (!provider || !enabled.includes(provider.id)) return { ok: false, reason: 'site not enabled', off: !!provider };
+  // Own names only: a plain lookup would also find 'constructor' and the like on every object.
+  const shape = Object.hasOwn(FROM_PAGE, msg.type) ? FROM_PAGE[msg.type] : null;
   if (!shape) return { ok: false, reason: 'unknown page message' };
   if (msg.type.startsWith('hr:') && provider.id !== 'claude') return { ok: false, reason: 'claude only' };
   if (msg.type.startsWith('grok:') && provider.id !== 'grok') return { ok: false, reason: 'grok only' };

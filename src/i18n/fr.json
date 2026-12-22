@@ -876,6 +876,7 @@
  "claude.ai reports no usage limits for this plan.": "claude.ai n'indique aucune limite d'utilisation pour ce forfait.",
  "claude.ai says you are signed out. These figures are older.": "claude.ai indique que vous êtes déconnecté. Ces chiffres sont plus anciens.",
  "claude.ai's context window for this model, from support.claude.com.": "La fenêtre de contexte de claude.ai pour ce modèle, d'après support.claude.com.",
+ "cursor.com receives this chat as part of a link, and the link stays in your browser history. Choose Cursor again to go ahead.": "cursor.com reçoit cette conversation dans un lien, et ce lien reste dans l'historique de votre navigateur. Choisissez à nouveau Cursor pour continuer.",
  "draft": "brouillon",
  "earned this week": "obtenu cette semaine",
  "for context": "pour le contexte",

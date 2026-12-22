@@ -1,6 +1,6 @@
 # Privacy policy for TokenPulse: AI Token Monitoring & Analytics
 
-Last updated: 19 December 2026
+Last updated: 22 December 2026
 
 ## What TokenPulse stores
 
@@ -13,7 +13,7 @@ Only in your browser, in TokenPulse's own IndexedDB storage:
 - Keyed hashes of counted messages, so nothing is counted twice
 - Your settings
 
-History is kept for 60 days by default. You can change that from 2 weeks to a year.
+History is kept for 60 days by default. You can change that from 2 weeks to a year. The same limit covers every record that holds a chat id or title.
 
 ## What TokenPulse never stores
 
@@ -21,7 +21,9 @@ The text of your messages or the AI's replies, your code, files, passwords, cook
 
 ## What TokenPulse reads to count tokens
 
-To count tokens, TokenPulse reads the text of the open chat and of the message you are typing, counts it in memory and drops it. On claude.ai it can also read claude.ai's own copy of the open chat (including tool results, pasted text, image sizes and the chat's project instructions and knowledge), using your existing sign-in, so it can show everything Claude reads each turn. That text is also counted and dropped; only the totals are kept in memory while the chat is open. You can turn this off in settings under "On the page". The Copy and Download buttons put the chat's text on your clipboard or in a file only when you click them. When you move a chat to another AI, TokenPulse reads it from its page (opening it in a background tab if you start from the dashboard), holds the text in memory only until the new chat's message box on the other site is filled, and never stores it. When you bring an answer back, its text goes into the original chat's message box the same way. Nothing is sent until you press send yourself.
+To count tokens, TokenPulse reads the text of the open chat and of the message you are typing, counts it in memory and drops it. On claude.ai it can also read claude.ai's own copy of the open chat (including tool results, pasted text, image sizes and the chat's project instructions and knowledge), using your existing sign-in, so it can show everything Claude reads each turn. That text is also counted and dropped; only the totals are kept in memory while the chat is open. You can turn this off in settings under "On the page". The Copy and Download buttons put the chat's text on your clipboard or in a file only when you click them. When you move a chat to another AI, TokenPulse reads it from its page (opening it in a background tab if you start from the dashboard), holds the text in memory only until the new chat's message box on the other site is filled, and never stores it. When you bring an answer back, its text goes into the original chat's message box the same way. Nothing is sent to an AI's chat until you press send yourself.
+
+Cursor is different, because it only accepts text through a web link. When you send a chat to Cursor, up to 10,000 characters of it are put in a cursor.com link, which TokenPulse opens in a new tab. cursor.com receives that text as soon as the tab opens, and the link stays in your browser history until you clear it. TokenPulse tells you this and asks you to choose Cursor a second time before it does so.
 
 ## What TokenPulse sends
 
@@ -29,7 +31,7 @@ Nothing to the developer or any third party. TokenPulse has no server, analytics
 
 ## Your control
 
-Every AI TokenPulse supports is on from install, and you can turn any of them off at any time in settings or in Chrome's site-access menu. From settings you can export everything as JSON, export tokens as CSV, or delete all history. Removing the extension deletes all of its data.
+Every AI TokenPulse supports is on from install, and you can turn any of them off at any time in settings or in Chrome's site-access menu. Turning one off also stops TokenPulse in that site's open tabs at once. From settings you can export everything as JSON, export tokens as CSV, or delete all history. Removing the extension deletes all of its data.
 
 ## Contact
 

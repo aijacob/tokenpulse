@@ -868,6 +868,7 @@
  "claude.ai reports no usage limits for this plan.": "claude.ai はこのプランの利用上限を報告していません。",
  "claude.ai says you are signed out. These figures are older.": "claude.ai ではサインアウトしています。これらの数値は古いものです。",
  "claude.ai's context window for this model, from support.claude.com.": "support.claude.com による、このモデルの claude.ai でのコンテキストウィンドウ。",
+ "cursor.com receives this chat as part of a link, and the link stays in your browser history. Choose Cursor again to go ahead.": "このチャットはリンクの一部としてcursor.comに送られ、そのリンクはブラウザの履歴に残ります。続けるには、もう一度Cursorを選んでください。",
  "draft": "下書き",
  "earned this week": "今週達成",
  "for context": "参考として",

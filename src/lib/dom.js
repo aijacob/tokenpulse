@@ -15,12 +15,12 @@ function apply(el, attrs) {
       }
     }
     else if (k === 'dataset') Object.assign(el.dataset, v);
-    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (/^on/i.test(k)) { if (typeof v === 'function') el.addEventListener(k.slice(2), v); } // never as text
     else if (k === 'text') el.textContent = v;
     else if (k === 'href' || k === 'src') {
       // Links may only point at https pages, TokenPulse's own files, or a download it just made.
       const val = String(v);
-      if (/^(https:|chrome-extension:|blob:chrome-extension:|\.{0,2}\/|#)/i.test(val)) el.setAttribute(k, val);
+      if (/^(https:|chrome-extension:|blob:chrome-extension:|\.{0,2}\/(?!\/)|#)/i.test(val)) el.setAttribute(k, val);
     }
     else el.setAttribute(k, v === true ? '' : String(v));
   }
