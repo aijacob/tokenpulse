@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "tokenpulse": {
+      "command": "node",
+      "args": ["./server/server.mjs"],
+      "cwd": ".",
+      "env_vars": ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME"]
+    }
+  }
+}

@@ -144,6 +144,28 @@ else pass('Unpacked build keeps one fixed extension id for the companion; store 
   if (problems.length === before) pass('Hardening in place: one tokenizer entry point, no requests to sites that are off, open tabs stop, safe maps and limits in the companion');
 }
 
+// The plugins for Claude Code and Codex: figures only, nothing sent, no other programs.
+{
+  const before = problems.length;
+  const listed = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? listed(p) : [p]; });
+  for (const f of listed(join(ROOT, 'plugins', 'claude-code', 'hooks'))) {
+    const src = readFileSync(f, 'utf8'), rel = relative(ROOT, f);
+    const nouns = [...src.matchAll(/\$\.([a-z]+)\b/g)].map((x) => x[1]).filter((x) => !['clock', 'command', 'session', 'state', 'store', 'ui'].includes(x));
+    if (nouns.length) fail(`${rel} reaches ${[...new Set(nouns)].join(', ')}; it may only read usage and draw`);
+    if (/session\.messages|e\.answer|prompt\.submit|tool\.call/.test(src)) fail(`${rel} looks at messages, prompts or tool calls`);
+  }
+  const server = join(ROOT, 'plugins', 'codex', 'server');
+  for (const f of listed(server)) {
+    const src = readFileSync(f, 'utf8'), rel = relative(ROOT, f);
+    if (/node:(http|https|net|tls|dgram|dns|http2)|\bfetch\s*\(|WebSocket|XMLHttpRequest|\beval\s*\(|new Function|innerHTML|insertAdjacentHTML|document\.write/.test(src)) fail(`${rel} can reach the network, run strings or write HTML`);
+    if (/child_process/.test(src) && !f.endsWith('codex-limits.mjs')) fail(`${rel} starts other programs`);
+  }
+  for (const f of readdirSync(join(server, 'companion'))) {
+    if (readFileSync(join(server, 'companion', f), 'utf8') !== readFileSync(join(ROOT, 'companion', f), 'utf8')) fail(`plugins/codex/server/companion/${f} differs from companion/${f}; copy it again`);
+  }
+  if (problems.length === before) pass('Plugins: Claude Code plugin only reads usage and draws; Codex plugin makes no network calls and uses the companion\'s own readers');
+}
+
 // Workflows: actions pinned to a commit, no values pasted into shell code, writing only where needed.
 {
   const before = problems.length;

@@ -1,0 +1,20 @@
+{
+  "name": "tokenpulse",
+  "displayName": "TokenPulse",
+  "version": "1.0.0",
+  "description": "Your Claude limits, pace, context and tokens, above the prompt and in a side panel",
+  "author": { "name": "Athul Iyju Jacob", "email": "aijacob@oldport.ae", "url": "https://github.com/aijacob" },
+  "homepage": "https://github.com/aijacob/tokenpulse",
+  "repository": "https://github.com/aijacob/tokenpulse",
+  "license": "MIT",
+  "keywords": ["usage", "limits", "tokens", "context", "monitoring"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "alerts": {
+      "type": "boolean",
+      "title": "Alerts",
+      "description": "Show a short message when a limit passes 75%, 90% and 100%, and when the context is 80% full",
+      "default": true
+    }
+  }
+}

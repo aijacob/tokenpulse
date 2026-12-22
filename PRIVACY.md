@@ -29,6 +29,12 @@ Cursor is different, because it only accepts text through a web link. When you s
 
 Nothing to the developer or any third party. TokenPulse has no server, analytics, telemetry or crash reporting. It talks only to the AI sites you turn on, using your existing sign-in, to read the usage figures above (on cursor.com, the plan usage its own dashboard shows), and to its own companion program on your computer if you install it. The companion opens no network connections. If you turn on service status, TokenPulse also reads the public summary at status.claude.com and status.openai.com every few minutes, without cookies or any information about you.
 
+## The plugins for Claude Code and Codex
+
+The Claude Code plugin reads the figures Claude Code already has: your limits, how full the context is, an estimated cost and each turn's token counts. It never reads your prompts, Claude's answers or your files, and makes no network requests. It keeps your last limits, 30 days of daily token totals and which alerts it has shown, in Claude Code's own storage on your computer.
+
+The Codex plugin runs on your computer and reads the same usage logs as the companion, numbers only, and the limits Codex reports. It opens no network connections. When Codex uses it, the figures become part of that Codex conversation, so OpenAI receives them as it does anything else in the chat.
+
 ## Your control
 
 Every AI TokenPulse supports is on from install, and you can turn any of them off at any time in settings or in Chrome's site-access menu. Turning one off also stops TokenPulse in that site's open tabs at once. From settings you can export everything as JSON, export tokens as CSV, or delete all history. Removing the extension deletes all of its data.

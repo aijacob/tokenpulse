@@ -21,6 +21,8 @@ jobs:
         run: node scripts/audit.mjs
       - name: Security tests
         run: node tests/security.mjs
+      - name: Plugin tests
+        run: node tests/plugin.mjs
       - name: Translations
         run: node scripts/i18n.mjs
       - name: Syntax check

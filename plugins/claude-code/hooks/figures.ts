@@ -1,0 +1,126 @@
+// The sums and wording behind what TokenPulse draws. No engine calls, so tests can check them.
+
+import type { Context, Limit, Reading, Tokens } from '../types'
+
+const MIN = 60_000
+const HOUR = 60 * MIN
+const DAY = 24 * HOUR
+
+// How long each limit's window lasts. A kind that is not here is shown without a pace.
+const WINDOWS: Record<string, { name: string; ms: number }> = {
+  five_hour: { name: '5-hour', ms: 5 * HOUR },
+  seven_day: { name: 'Weekly', ms: 7 * DAY },
+}
+export const limitName = (kind: string): string =>
+  Object.hasOwn(WINDOWS, kind) ? WINDOWS[kind]!.name : kind === 'spend_limit' ? 'Spend' : kind.replace(/_/g, ' ')
+
+// The same rules as the browser extension's src/lib/pace.js; tests/plugin.mjs keeps them equal.
+export type Pace = 'ahead' | 'ontrack' | 'behind' | 'done' | 'unknown'
+const AHEAD_MARGIN = 5
+const BEHIND_MARGIN = 10
+const EARLY = 3
+export function paceStatus(used: number, elapsed: number | null): Pace {
+  if (!Number.isFinite(used)) return 'unknown'
+  if (used >= 100) return 'done'
+  if (elapsed === null || !Number.isFinite(elapsed) || elapsed < EARLY) return used >= 50 ? 'ahead' : 'unknown'
+  const diff = used - elapsed
+  if (diff >= AHEAD_MARGIN) return 'ahead'
+  if (diff <= -BEHIND_MARGIN) return 'behind'
+  return 'ontrack'
+}
+export const PACE_TEXT: Record<Pace, string> = {
+  ahead: 'Ahead of pace',
+  ontrack: 'On track',
+  behind: 'Behind pace, room to spare',
+  done: 'Limit reached',
+  unknown: 'Too early to tell',
+}
+
+/** How much of the window has passed, 0 to 100, or null when it is not known. */
+export function elapsed(limit: Limit, now: number): number | null {
+  if (limit.resetsAt === null || !Object.hasOwn(WINDOWS, limit.kind)) return null
+  const { ms } = WINDOWS[limit.kind]!
+  return Math.min(100, Math.max(0, ((ms - (limit.resetsAt - now)) / ms) * 100))
+}
+export const paceOf = (limit: Limit, now: number): Pace => paceStatus(limit.used, elapsed(limit, now))
+
+/** How long before the reset the limit runs out at the average rate so far; null when it lasts. */
+export function shortBy(limit: Limit, now: number): number | null {
+  const gone = elapsed(limit, now)
+  if (gone === null || gone < 10 || limit.used <= 0 || limit.used >= 100 || limit.resetsAt === null) return null
+  const spent = (gone / 100) * WINDOWS[limit.kind]!.ms
+  const lasts = (spent / limit.used) * (100 - limit.used)
+  const short = limit.resetsAt - now - lasts
+  return short >= 5 * MIN ? short : null
+}
+
+export function duration(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return 'now'
+  const m = Math.round(ms / MIN)
+  if (m < 1) return 'under a minute'
+  if (m < 60) return `${m} min`
+  const h = Math.floor(m / 60)
+  if (h < 24) return m % 60 ? `${h} h ${m % 60} min` : `${h} h`
+  const d = Math.floor(h / 24)
+  return h % 24 ? `${d} d ${h % 24} h` : `${d} d`
+}
+/** The short form for the bar: 2h 10m, 3d 4h. */
+export const brief = (ms: number): string =>
+  duration(ms).replace(/ min\b/, 'm').replace(/ h\b/, 'h').replace(/ d\b/, 'd')
+
+export function count(n: number): string {
+  if (n < 1000) return String(Math.round(n))
+  if (n < 999_500) return `${(n / 1000).toFixed(n < 99_950 ? 1 : 0).replace(/\.0$/, '')}k`
+  return `${(n / 1e6).toFixed(n < 99.95e6 ? 1 : 0).replace(/\.0$/, '')}M`
+}
+export const percent = (n: number): string => `${n > 0 && n < 1 ? '<1' : Math.floor(n)}%`
+
+/** What Claude reported, kept to well-formed limits only. */
+export function readLimits(raw: readonly { kind: string; percentUsed: number; resetsAt?: string }[]): Limit[] {
+  return raw
+    .filter(r => typeof r.kind === 'string' && Number.isFinite(r.percentUsed))
+    .slice(0, 8)
+    .map(r => {
+      const at = r.resetsAt === undefined ? NaN : Date.parse(r.resetsAt)
+      return { kind: r.kind.slice(0, 40), used: Math.max(0, r.percentUsed), resetsAt: Number.isFinite(at) ? at : null }
+    })
+}
+/** A limit whose reset has passed says nothing about the new window, so it is left out. */
+export const current = (reading: Reading | null, now: number): Limit[] =>
+  (reading?.limits ?? []).filter(l => l.resetsAt === null || l.resetsAt > now)
+
+export const NONE: Tokens = { sent: 0, cached: 0, received: 0, turns: 0 }
+export function addTurn(
+  t: Tokens,
+  u: { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number },
+  isMain: boolean,
+): Tokens {
+  const n = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0)
+  return {
+    sent: t.sent + n(u.input_tokens) + n(u.cache_creation_input_tokens),
+    cached: t.cached + n(u.cache_read_input_tokens),
+    received: t.received + n(u.output_tokens),
+    turns: t.turns + (isMain ? 1 : 0),
+  }
+}
+export function tokensLine(t: Tokens): string {
+  return `${count(t.sent)} sent, ${count(t.cached)} re-read from cache, ${count(t.received)} received`
+}
+export const dayKey = (now: number): string => {
+  const d = new Date(now)
+  return `day:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** The highest threshold a limit has passed, or null. */
+export const passed = (used: number): 75 | 90 | 100 | null => (used >= 100 ? 100 : used >= 90 ? 90 : used >= 75 ? 75 : null)
+
+/** The figures as plain lines, for places that draw nothing. */
+export function summary(limits: Limit[], context: Context | null, now: number): string {
+  const lines = limits.map(l => {
+    const reset = l.resetsAt === null ? '' : `, resets in ${duration(l.resetsAt - now)}`
+    const pace = elapsed(l, now) === null ? '' : `. ${PACE_TEXT[paceOf(l, now)]}`
+    return `${limitName(l.kind)} limit: ${percent(l.used)} used${reset}${pace}.`
+  })
+  if (context) lines.push(`Context: ${percent(context.percent)} full, ${count(context.tokens)} of ${count(context.window)} tokens.`)
+  return lines.join('\n')
+}
