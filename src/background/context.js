@@ -10,7 +10,7 @@
 // earlier thinking in context from platform.claude.com/docs/en/build-with-claude/extended-thinking.
 // Claude's own system prompt and tool definitions are not visible, so they are never counted.
 
-import { countTokens } from '../../vendor/o200k.js';
+import { countTokens } from '../lib/count.js';
 import { request } from './net.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

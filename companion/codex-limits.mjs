@@ -5,6 +5,8 @@
 // uses its own stored sign-in; TokenPulse never sees or touches it.
 
 import { spawn } from 'node:child_process';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { normaliseWindow } from './summary.mjs';
 
 const TIMEOUT_MS = 15000;
@@ -21,7 +23,13 @@ export function readCodexLimits() {
     const { cmd, args, shell } = codexCommand();
     let child;
     try {
-      child = spawn(cmd, args, { shell, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, env: process.env });
+      // Windows looks for a program in the current folder before PATH. Start in the companion's own
+      // folder and turn that lookup off, so a stray codex.cmd or codex.exe is never run instead.
+      child = spawn(cmd, args, {
+        shell, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true,
+        cwd: dirname(fileURLToPath(import.meta.url)),
+        env: { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' },
+      });
     } catch (e) {
       return resolve({ error: 'codex-not-found' });
     }

@@ -25,6 +25,10 @@ export const ALLOWED = {
   ],
 };
 
+// A site that is turned off gets no requests at all, whatever part of TokenPulse asks.
+let isOn = async () => false;
+export function setGate(fn) { isOn = fn; }
+
 export function allowed(provider, method, path) {
   return (ALLOWED[provider] || []).some((r) => r.method === method && r.path.test(path));
 }
@@ -47,7 +51,7 @@ export async function hasTab(provider) {
 // Each request: { method, path, body? }. Returns { [path]: { status, json } }.
 export async function viaTab(provider, requests) {
   const ok = requests.filter((r) => allowed(provider, r.method, r.path));
-  if (!ok.length) return null;
+  if (!ok.length || !(await isOn(provider))) return null;
   for (const tab of await tabsFor(provider)) {
     try {
       const res = await chrome.tabs.sendMessage(tab.id, { type: 'tp:fetch', requests: ok }, { frameId: 0 });
@@ -60,7 +64,7 @@ export async function viaTab(provider, requests) {
 // With no tab open, Claude's usage can still be read directly with the browser's session.
 export async function direct(provider, requests) {
   const site = provider === 'claude' ? 'https://claude.ai' : null;
-  if (!site) return null;
+  if (!site || !(await isOn(provider))) return null;
   const out = {};
   for (const r of requests) {
     if (!allowed(provider, r.method, r.path)) continue;

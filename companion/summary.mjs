@@ -102,7 +102,9 @@ export function summarise({ days = 30, projectNames = true } = {}) {
     const scan = scanAgent(id, cache, since);
     const keys = new Set();
     const msgKeys = new Set();
-    const hours = {}, models = {}, projects = {}, sessions = {}, modelDays = {};
+    // Keyed by names from the logs, so without inherited ones: a folder called __proto__ or
+    // constructor must be an ordinary entry, not a way into every object in the program.
+    const [hours, models, projects, sessions, modelDays] = Array.from({ length: 5 }, () => Object.create(null));
     let total = empty();
     // Sort so the earliest copy of a duplicated response wins, and main threads beat sidechains.
     scan.events.sort((a, b) => a[0] - b[0] || a[10] - b[10]);

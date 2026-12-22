@@ -372,7 +372,7 @@ export function agentsView(st, range) {
     }
     rows.push({ ...a, in: t[R.in], out: t[R.out], cacheRead: t[R.cacheRead], cacheWrite: t[R.cacheWrite], msgs: t[R.msgs], total: t[R.in] + t[R.out], last: s.lastActivity });
   }
-  const projects = {};
+  const projects = Object.create(null); // names come from folders, so no inherited ones
   for (const a of AGENTS) {
     for (const [name, v] of Object.entries(ag.summary.agents?.[a.id]?.projects || {})) {
       const p = projects[name] || (projects[name] = { name, total: 0, cacheRead: 0, agents: new Set() });
@@ -388,7 +388,7 @@ export function agentsView(st, range) {
   for (const a of AGENTS) {
     const src = ag.summary.agents?.[a.id];
     if (!src) continue;
-    const by = {};
+    const by = Object.create(null);
     if (src.modelDays && Object.keys(src.modelDays).length) {
       for (const [k, v] of Object.entries(src.modelDays)) {
         const [day, name] = [k.slice(0, 10), k.slice(11)];

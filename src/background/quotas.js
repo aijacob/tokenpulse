@@ -44,6 +44,14 @@ export function parseGrok(data, now = Date.now()) {
   return out;
 }
 
+// The page can name any model it likes, so only the most recently used ones are kept.
+const MODELS_MAX = 30;
+function trimModels(s) {
+  const all = Object.entries(s.models);
+  if (all.length > MODELS_MAX) s.models = Object.fromEntries(all.sort((a, b) => (b[1].lastUsed || b[1].at || 0) - (a[1].lastUsed || a[1].at || 0)).slice(0, MODELS_MAX));
+  return s;
+}
+
 export async function recordGrok(model, kind, data, settings) {
   const entries = parseGrok(data);
   if (!entries.length) return;
@@ -51,7 +59,7 @@ export async function recordGrok(model, kind, data, settings) {
   const store = await db.update('grok:limits', (cur) => {
     const s = cur || { models: {} };
     s.models[model] = { model, kind: kind || 'DEFAULT', entries, at: now, lastUsed: s.models[model]?.lastUsed || now };
-    return s;
+    return trimModels(s);
   }, { models: {} });
   for (const e of entries) {
     if (!e.total) continue;
@@ -71,7 +79,7 @@ export async function noteGrokModel(model) {
   await db.update('grok:limits', (cur) => {
     const s = cur || { models: {} };
     s.models[model] = { ...(s.models[model] || { model, kind: 'DEFAULT', entries: [] }), lastUsed: Date.now() };
-    return s;
+    return trimModels(s);
   }, { models: {} });
 }
 
@@ -103,19 +111,19 @@ const FEATURES = {
   reason: N_('Thinking'), image_gen: N_('Images'), file_upload: N_('File uploads'), paste_text_to_file: N_('Long pastes'),
   deep_research: N_('Deep research'), agent: N_('Agent'), canvas: N_('Canvas'), voice: N_('Voice'), video_gen: N_('Videos'),
 };
-export const featureName = (name) => FEATURES[name] || name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+export const featureName = (name) => (Object.hasOwn(FEATURES, name) && FEATURES[name]) || name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
 export function parseChatGPT(data, now = Date.now()) {
   const out = [];
-  for (const b of Array.isArray(data?.blocked_features) ? data.blocked_features : []) {
+  for (const b of Array.isArray(data?.blocked_features) ? data.blocked_features.slice(0, 20) : []) {
     const name = clean(b?.name || b?.feature_name || b?.feature);
     if (name) out.push({ key: name, label: featureName(name), state: 'blocked', limit: n(b.limit), resetsAt: time(b.resets_after ?? b.reset_after, now) });
   }
-  for (const m of Array.isArray(data?.model_limits) ? data.model_limits : []) {
+  for (const m of Array.isArray(data?.model_limits) ? data.model_limits.slice(0, 20) : []) {
     const name = clean(m?.model_slug || m?.slug || m?.model);
     if (name) out.push({ key: name, label: name, state: 'blocked', limit: n(m.limit), resetsAt: time(m.resets_after ?? m.reset_after, now) });
   }
-  for (const p of Array.isArray(data?.limits_progress) ? data.limits_progress : []) {
+  for (const p of Array.isArray(data?.limits_progress) ? data.limits_progress.slice(0, 20) : []) {
     const name = clean(p?.feature_name || p?.name);
     if (name) out.push({ key: name, label: featureName(name), state: 'progress', remaining: n(p.remaining), resetsAt: time(p.reset_after ?? p.resets_after, now) });
   }

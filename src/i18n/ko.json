@@ -868,6 +868,7 @@
  "claude.ai reports no usage limits for this plan.": "claude.ai가 이 요금제의 사용 한도를 알려 주지 않습니다.",
  "claude.ai says you are signed out. These figures are older.": "claude.ai에서 로그아웃된 상태입니다. 이 수치는 이전 것입니다.",
  "claude.ai's context window for this model, from support.claude.com.": "support.claude.com 기준, 이 모델의 claude.ai 컨텍스트 창.",
+ "cursor.com receives this chat as part of a link, and the link stays in your browser history. Choose Cursor again to go ahead.": "이 채팅은 링크의 일부로 cursor.com에 전달되며, 그 링크는 브라우저 기록에 남습니다. 계속하려면 Cursor를 다시 선택하세요.",
  "draft": "초안",
  "earned this week": "이번 주 획득",
  "for context": "참고용으로",

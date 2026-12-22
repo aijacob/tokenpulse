@@ -2,14 +2,15 @@
 // the message box of a new chat on the other site, held in memory for that one tab only and never
 // stored. Reading a chat's page uses none of the account's usage, so this works after a limit is hit.
 
-import { chatUrl, newChatUrl, cursorLink } from '../lib/providers.js';
+import { chatUrl, newChatUrl, cursorLink, providerForUrl } from '../lib/providers.js';
 import * as db from './db.js';
 
 // The Kimi address the person last used (kimi.ai or kimi.com), since each has its own sign-in.
 const originFor = async (p) => (p === 'kimi' ? db.get('origin:kimi', null) : null);
 
-const pending = new Map(); // tab id -> { text, at, from }
-// Which chat each moved-to tab came from, so its reply can go back: tab id -> { provider, tabId, url, task }
+const pending = new Map(); // tab id -> { to, text, at, from }
+// Which chat each moved-to tab came from, so its reply can go back: tab id -> { at, provider, tabId, url, task },
+// where `at` is the AI the tab was opened on
 const links = new Map();
 const KEEP_MS = 3 * 60 * 1000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -22,7 +23,7 @@ export async function openWith(to, text, from = null, url = null) {
   url ||= newChatUrl(to, await originFor(to));
   if (!url) return false;
   const tab = await chrome.tabs.create({ url, active: true });
-  pending.set(tab.id, { text, at: Date.now(), from });
+  pending.set(tab.id, { to, text, at: Date.now(), from });
   return true;
 }
 
@@ -36,12 +37,15 @@ export async function openCursor(text) {
 }
 
 // The text waiting for a tab, once, and where it came from. Only the tab TokenPulse opened for it
-// can collect it.
-export function take(tabId) {
+// can collect it, and only while it is on the AI the person picked: if the tab has moved to another
+// site by then, that site gets neither the text nor the way back.
+export function take(tabId, provider) {
   const p = pending.get(tabId);
+  const link = links.get(tabId);
+  if (p && Date.now() - p.at >= KEEP_MS) pending.delete(tabId);
+  if (!p || p.to !== provider || !pending.has(tabId)) return { text: null, from: link?.at === provider ? publicFrom(link) : null };
   pending.delete(tabId);
-  if (!p || Date.now() - p.at >= KEEP_MS) return { text: null, from: links.has(tabId) ? publicFrom(links.get(tabId)) : null };
-  if (p.from) links.set(tabId, p.from);
+  if (p.from) links.set(tabId, { ...p.from, at: p.to });
   return { text: p.text, from: p.from ? publicFrom(p.from) : null };
 }
 const samePage = (a, b) => { try { const x = new URL(a), y = new URL(b); return x.origin === y.origin && x.pathname === y.pathname; } catch { return false; } };
@@ -49,9 +53,9 @@ const publicFrom = (f) => ({ provider: f.provider, task: f.task || null });
 
 // Sends a reply back to the chat a tab was opened from: into that tab's message box if it is
 // still open on the same chat, otherwise into the chat opened again in a new tab.
-export async function back(tabId, text) {
+export async function back(tabId, text, provider) {
   const from = links.get(tabId);
-  if (!from) return false;
+  if (!from || from.at !== provider) return false;
   if (from.tabId != null) {
     const tab = await chrome.tabs.get(from.tabId).catch(() => null);
     if (tab && samePage(tab.url, from.url)) {
@@ -76,6 +80,9 @@ export async function readChat(provider, chatId, to = null) {
     let last = null;
     for (let i = 0; i < 30; i++) {
       await wait(1000);
+      const here = await chrome.tabs.get(tab.id).catch(() => null);
+      if (!here) return null;
+      if (providerForUrl(here.url)?.id !== provider) continue; // on a sign-in page, or moved elsewhere
       const r = await chrome.tabs.sendMessage(tab.id, { type: 'tp:transcript', to }, { frameId: 0 }).catch(() => null);
       if (r?.n > 0 && last?.n === r.n && last.text.length === r.text.length) return r;
       last = r;

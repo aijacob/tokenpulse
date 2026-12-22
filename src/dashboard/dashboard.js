@@ -226,6 +226,7 @@ function chatsPanel(st) {
 const MOVE_TO = PROVIDERS.map((p) => [p.id, p.name]);
 // Kept outside the panel, which redraws whenever new usage arrives.
 const moveStatus = new Map();
+let cursorOk = false; // whether the person has seen what sending to Cursor means
 function moveControl(st, r, name) {
   const key = `${r.provider}|${r.chatId}`;
   const status = h('span', { class: 'movestate muted', role: 'status' }, moveStatus.get(key) || '');
@@ -234,6 +235,12 @@ function moveControl(st, r, name) {
   const pick = h('select', { class: 'move', 'aria-label': tr('Continue "$1" in another AI', name), onchange: async (e) => {
     const to = e.target.value;
     if (!to) return;
+    if (to === 'cursor' && !cursorOk) {
+      cursorOk = true;
+      e.target.value = '';
+      say(tr('cursor.com receives this chat as part of a link, and the link stays in your browser history. Choose Cursor again to go ahead.'));
+      return;
+    }
     e.target.disabled = true;
     say(tr('Reading the chat…'));
     const res = await ask('ui:transfer', { provider: r.provider, chatId: r.chatId, to });

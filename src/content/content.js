@@ -17,10 +17,23 @@
   if (!provider || !adapter) return;
   const QUIET = adapter.quiet === true;
 
-  const alive = () => { try { return !!chrome.runtime?.id; } catch { return false; } };
+  // Everything that keeps running is tied to `life`, so turning the site off stops this copy at once
+  // instead of at the next reload: no more reading, counting or drawing.
+  const life = new AbortController();
+  const timers = [];
+  const every = (fn, ms) => timers.push(setInterval(fn, ms));
+  const alive = () => { try { return !life.signal.aborted && !!chrome.runtime?.id; } catch { return false; } };
+  function stop() {
+    if (life.signal.aborted) return;
+    life.abort();
+    for (const t of timers) clearInterval(t);
+    try { chrome.runtime.onMessage.removeListener(onWorker); } catch { /* already disconnected */ }
+    retire();
+    globalThis[SELF] = false; // a new copy may start if the site is turned back on
+  }
   const send = (msg) => {
     if (!alive()) return Promise.resolve(null);
-    try { return chrome.runtime.sendMessage(msg).catch(() => null); } catch { return Promise.resolve(null); }
+    try { return chrome.runtime.sendMessage(msg).then((r) => { if (r?.stop === true) { stop(); return null; } return r; }, () => null); } catch { return Promise.resolve(null); }
   };
 
   // The person's language. The service worker sends the table for it; until it arrives, and for any
@@ -111,8 +124,9 @@
     return out;
   }
 
-  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  function onWorker(msg, sender, sendResponse) {
     if (sender.id !== chrome.runtime.id || sender.tab) return false; // only the service worker
+    if (msg?.type === 'tp:stop') { stop(); return false; }
     if (msg?.type === 'tp:ping') { sendResponse('pong'); return false; }
     if (msg?.type === 'tp:fetch') { doFetch(msg.requests).then(sendResponse); return true; }
     if (msg?.type === 'tp:state') pill.update(msg.state);
@@ -120,7 +134,8 @@
     if (msg?.type === 'tp:transcript') { sendResponse(QUIET ? null : pill.handoffFor(msg.to === 'cursor' ? 'cursor' : null)); return false; }
     if (msg?.type === 'tp:prefill' && typeof msg.text === 'string') { pill.prefill(msg.text.slice(0, 400000), 0, true); sendResponse(true); return false; }
     return false;
-  });
+  }
+  chrome.runtime.onMessage.addListener(onWorker);
 
   // ---------- signals from the page hook (untrusted) ----------
 
@@ -128,14 +143,21 @@
     if (depth > 5 || o === null || typeof o !== 'object') return typeof o === 'string' ? o.slice(0, 200) : typeof o === 'number' || typeof o === 'boolean' ? o : null;
     if (Array.isArray(o)) return o.slice(0, 20).map((x) => clampObj(x, depth + 1));
     const out = {};
-    for (const [k, v] of Object.entries(o).slice(0, 40)) if (/^[A-Za-z_][\w]{0,60}$/.test(k)) out[k] = clampObj(v, depth + 1);
+    for (const [k, v] of Object.entries(o).slice(0, 40)) if (/^[A-Za-z_][\w]{0,60}$/.test(k) && k !== '__proto__') out[k] = clampObj(v, depth + 1);
     return out;
   };
 
+  // Any script on the page can post these, so a flood of them is dropped: a real page sends a few a minute.
+  const SIGNALS_MAX = 60;
+  let signals = [];
   window.addEventListener('message', (e) => {
     if (e.source !== window || e.origin !== location.origin) return;
     const d = e.data;
     if (!d || d.__tokenpulse !== 1 || typeof d.type !== 'string') return;
+    const now = Date.now();
+    signals = signals.filter((t) => t > now - 60000);
+    if (signals.length >= SIGNALS_MAX) return;
+    signals.push(now);
     if (provider === 'claude' && (d.type === 'turn-start' || d.type === 'turn-end')) {
       const conv = typeof d.conversationId === 'string' && UUID.test(d.conversationId) ? d.conversationId : chatId();
       send({ type: `hr:${d.type}`, orgId: claudeOrg(), conversationId: conv, title: title(), visible: document.visibilityState === 'visible' });
@@ -147,21 +169,22 @@
     } else if (provider === 'chatgpt' && d.type === 'codex-usage' && d.data && typeof d.data === 'object') {
       send({ type: 'chatgpt:codex', data: clampObj(d.data) });
     }
-  });
+  }, { signal: life.signal });
 
   // ---------- Claude presence ----------
 
   function claudeOrg() {
     const m = document.cookie.match(/(?:^|;\s*)lastActiveOrg=([^;]+)/);
-    const v = m ? decodeURIComponent(m[1]) : null;
+    let v = null;
+    try { v = m ? decodeURIComponent(m[1]) : null; } catch { /* not a valid value */ }
     return v && UUID.test(v) ? v : null;
   }
   if (provider === 'claude') {
     const presence = (type) => send({ type, orgId: claudeOrg(), conversationId: chatId(), title: title(), visible: document.visibilityState === 'visible' })
       .then((r) => { if (r?.state) pill.update(r.state); });
     presence('hr:hello');
-    setInterval(() => { if (document.visibilityState === 'visible') presence('hr:tick'); }, 60000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { presence('hr:tick'); scheduleFull(1500); } });
+    every(() => { if (document.visibilityState === 'visible') presence('hr:tick'); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { presence('hr:tick'); scheduleFull(1500); } }, { signal: life.signal });
   }
 
   // ---------- counting messages ----------
@@ -307,12 +330,12 @@
   document.addEventListener('input', (e) => {
     const i = adapter.composerInput?.();
     if (i && e.target instanceof Node && (i === e.target || i.contains(e.target))) scheduleDraft();
-  }, true);
+  }, { capture: true, signal: life.signal });
 
   // Sites with no chat to read (Cursor's dashboard) only answer the service worker's requests.
   if (QUIET) send({ type: 'tp:hello' });
   else {
-    setInterval(scan, 1200);
+    every(scan, 1200);
     scan();
     scheduleFull(2000);
   }
@@ -564,8 +587,9 @@
     const observeLook = () => {
       for (const el of [document.documentElement, document.body]) if (el) watch.observe(el, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-mode', 'data-color-mode'] });
     };
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', relook);
-    setInterval(relook, 5000);
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', relook, { signal: life.signal });
+    every(relook, 5000);
+    life.signal.addEventListener('abort', () => watch.disconnect());
 
     function render() {
       if (retired) return;
@@ -1000,10 +1024,10 @@
       if (v > 0 && v < 0.01) return `<${f(0.01, 2)}`;
       return v < 100 ? f(v, 2) : f(Math.round(v), 0);
     }
-    function note(text) {
+    function note(text, ms = 6000) {
       topNote = text;
       clearTimeout(topNoteTimer);
-      topNoteTimer = setTimeout(() => { topNote = ''; placeTop(); }, 6000);
+      topNoteTimer = setTimeout(() => { topNote = ''; placeTop(); }, ms);
       placeTop();
     }
 
@@ -1168,9 +1192,13 @@
     // Cursor takes a prompt through a link that opens the app with it filled in, unsent. The link
     // holds at most 10,000 characters once encoded, so a long chat is shortened to fit, and the
     // whole hand-off goes on the clipboard as well.
+    const CURSOR_NOTICE = N_('cursor.com receives this chat as part of a link, and the link stays in your browser history. Choose Cursor again to go ahead.');
+    let cursorOk = false;
     function moveToCursor() {
       const full = handoffText(PASTE_LIMIT, task, customTask);
       if (!full.n) { note(tr('No messages on this page to move yet.')); return; }
+      // Unlike the other AIs, Cursor only takes text inside a web link, so say so before using one.
+      if (!cursorOk) { cursorOk = true; note(tr(CURSOR_NOTICE), 20000); return; }
       const h = fitForCursor(task, customTask);
       navigator.clipboard.writeText(full.text).catch(() => {});
       send({ type: 'tp:transfer', to: 'cursor', text: h.text, task: task === 'custom' ? customTask.trim().slice(0, 120) : taskLabel(task).toLowerCase() }).then((r) => {
@@ -1471,7 +1499,7 @@
 
     // Sites rebuild their composer and menus as you move around; put the docks back when they do.
     let lastDocked = null;
-    setInterval(() => {
+    every(() => {
       if (retired) return;
       if (!alive()) { retire(); return; }
       sweep();
@@ -1565,8 +1593,8 @@
       setTimeout(render, 9100);
     }
 
-    setInterval(() => render(), 60000);
-    addEventListener('resize', () => render());
+    every(() => render(), 60000);
+    addEventListener('resize', () => render(), { signal: life.signal });
     // For the service worker, when the dashboard moves a chat: a hand-off sized for pasting.
     const handoffFor = (to) => { const h = to === 'cursor' ? fitForCursor() : handoffText(PASTE_LIMIT); return { n: h.n, left: h.left, text: h.text, title: title() }; };
     const setReturn = (from) => { if (from && SITES[from.provider]) { returnTo = { provider: from.provider, task: typeof from.task === 'string' ? from.task.slice(0, 120) : null }; if (state) render(); } };
