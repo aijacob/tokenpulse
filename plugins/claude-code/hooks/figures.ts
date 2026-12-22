@@ -44,6 +44,15 @@ export function elapsed(limit: Limit, now: number): number | null {
 }
 export const paceOf = (limit: Limit, now: number): Pace => paceStatus(limit.used, elapsed(limit, now))
 
+/** One word for all the limits: the fastest one decides. Null while none can be judged. */
+export function barPace(limits: Limit[], now: number): { text: string; isFast: boolean } | null {
+  const all = limits.map(l => paceOf(l, now))
+  if (all.includes('done')) return { text: 'Limit reached', isFast: true }
+  if (all.includes('ahead')) return { text: 'Ahead of pace', isFast: true }
+  if (all.includes('ontrack')) return { text: 'On track', isFast: false }
+  return all.includes('behind') ? { text: 'Room to spare', isFast: false } : null
+}
+
 /** How long before the reset the limit runs out at the average rate so far; null when it lasts. */
 export function shortBy(limit: Limit, now: number): number | null {
   const gone = elapsed(limit, now)

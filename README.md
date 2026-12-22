@@ -46,7 +46,7 @@ TokenPulse also comes as a plugin for each, so the figures sit in the app itself
 /plugin install tokenpulse --marketplace aijacob/tokenpulse
 ```
 
-In the desktop app: **+** next to the message box, **Plugins**, **Add marketplace**, `aijacob/tokenpulse`, then add TokenPulse. More in [plugins/claude-code](plugins/claude-code).
+On claude.ai or in the desktop app: **Plugins**, **Add**, **Add marketplace**, `aijacob/tokenpulse`, then add TokenPulse. More in [plugins/claude-code](plugins/claude-code).
 
 **Codex.** Ask "Show my TokenPulse usage" for your limits, pace, reset times and tokens. It also brings a panel for apps that can show one. In a terminal:
 

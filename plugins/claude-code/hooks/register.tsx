@@ -9,7 +9,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Context, Limit, Reading, Tokens } from '../types'
 import {
-  NONE, PACE_TEXT, addTurn, brief, count, current, dayKey, duration, elapsed, limitName, paceOf, passed, percent,
+  NONE, PACE_TEXT, addTurn, barPace, brief, count, current, dayKey, duration, elapsed, limitName, paceOf, passed, percent,
   readLimits, shortBy, summary, tokensLine,
 } from './figures'
 import type { Pace } from './figures'
@@ -187,9 +187,13 @@ export const register: Register = (on, options) => {
 
     const { Box, Button, Text } = $.ui.resolve(e)
     // What does not fit goes first: the reset times, then the small bars.
-    const room = e.props.bodyColumns
-    const hasResets = room >= 34 * (limits.length || 1) + 24
-    const hasBars = room >= 26 * (limits.length || 1) + 24
+    // A terminal's cells are all one width; an app's text is narrower than the cells it reports.
+    const room = e.props.bodyColumns * (e.surface === 'terminal' ? 1 : 1.5)
+    const n = limits.length || 1
+    const hasPace = limits.length > 0 && room >= 32 * n + 44
+    const hasResets = room >= 28 * n + 24
+    const hasBars = room >= 22 * n + 24
+    const pace = barPace(limits, at)
 
     return (
       <Box gap={2} alignItems="center" flexWrap="nowrap">
@@ -207,6 +211,7 @@ export const register: Register = (on, options) => {
             <Text tabular weight="semibold" color={full.percent >= CONTEXT_FULL ? fillOf(full.percent) : undefined}>{percent(full.percent)}</Text>
           </Box>
         )}
+        {hasPace && pace && <Text color={pace.isFast ? 'warning' : 'success'} wrap="truncate-end">{pace.text}</Text>}
         <Button key="details" plain dimColor label="Details" onPress={async () => { await $.ui.open({ id: PANE, title: TITLE }) }} />
       </Box>
     )
@@ -234,6 +239,8 @@ export const register: Register = (on, options) => {
     const warm = await read($, cacheUntil)
     const isOn = await read($, isBarOn)
     const isTerminal = e.surface === 'terminal'
+    // A chat in the cloud keeps nothing from other chats, so its total would only repeat this session.
+    const isWider = day.sent + day.received > used.sent + used.received
 
     const bar = (share: number, color: string) => {
       const height = isTerminal ? 1 : 0.3
@@ -289,10 +296,12 @@ export const register: Register = (on, options) => {
           {row('Received', count(used.received))}
           {usd !== null && row('At API prices, estimated', `$${usd.toFixed(2)}`)}
         </Box>
-        <Box flexDirection="column">
-          <Text weight="semibold">Today, all sessions</Text>
-          <Text dimColor tabular>{tokensLine(day)}</Text>
-        </Box>
+        {isWider && (
+          <Box flexDirection="column">
+            <Text weight="semibold">Today, all sessions</Text>
+            <Text dimColor tabular>{tokensLine(day)}</Text>
+          </Box>
+        )}
         <Text dimColor>
           Claude’s weekday peak hours do not shorten these limits in Claude Code on Pro and Max. <Link href="https://www.anthropic.com/news/higher-limits-spacex">Anthropic, 6 May 2026</Link>
         </Text>
