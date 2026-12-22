@@ -1,6 +1,6 @@
 {
   "name": "tokenpulse",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Your Codex limits, pace and tokens, read on your own computer",
   "author": {
     "name": "Athul Iyju Jacob",
@@ -24,7 +24,8 @@
     "longDescription": "Shows how much of your Codex 5-hour and weekly limits you have used, whether you are ahead of pace, when they reset, and the tokens Codex and your other coding agents used. It runs on your computer and opens no network connections.",
     "category": "Productivity",
     "defaultPrompt": [
-      "Show my TokenPulse usage"
+      "Show my TokenPulse usage",
+      "Hand this chat off to another AI"
     ],
     "developerName": "Athul Iyju Jacob",
     "websiteURL": "https://github.com/aijacob/tokenpulse",

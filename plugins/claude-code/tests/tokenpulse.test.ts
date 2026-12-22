@@ -169,3 +169,116 @@ test('odd limit names and values are harmless', async ($: any, on: any) => {
     await ui.unmount()
   }
 })
+
+// ---------- hand-off and switching AI ----------
+
+const ROWS = [
+  { role: 'user', text: 'Plan the Old Port launch week.<system-reminder>internal note</system-reminder>', toolUses: [] },
+  { role: 'assistant', text: 'Day one: the website goes live.', toolUses: [{ tool_use_id: '1', tool: 'Write', input: { file_path: '/work/plan.md', content: 'x' } }] },
+  { role: 'user', text: '', toolUses: [], toolResults: [{ tool_use_id: '1', text: 'TOOL OUTPUT' }] },
+  { role: 'assistant', text: 'The plan is in plan.md.', toolUses: [] },
+  { role: 'user', text: '<task-notification>done</task-notification>', toolUses: [] },
+]
+function chat(on: any, rows: unknown[] = ROWS, isCopied = true) {
+  const seen = { copied: [] as any[], filled: [] as string[], reads: 0 }
+  on('session.messages', () => { seen.reads += 1; return { value: rows } })
+  on('ui.copy', (_: unknown, e: any) => { seen.copied.push({ text: e.text, surface: e.surface }); return { value: isCopied ? { isCopied: true } : { isCopied: false, reason: 'unanswered' } } })
+  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
+  on('prompt.fill', (_: unknown, e: any) => { seen.filled.push(e.text); return { isFilled: true, text: e.text, cursor: 0 } })
+  return seen
+}
+
+test('switching AI copies the chat with its task and links to the AI, on every surface', async ($: any, on: any) => {
+  engine(on)
+  const seen = chat(on)
+  await start($)
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    await ui.press({ key: 'tab-switch' })
+    expect(seen.reads).toBe(seen.copied.length) // nothing is read before a button asks for it
+    await ui.press({ key: 'to-chatgpt' })
+    const { text, surface: where } = seen.copied.at(-1)
+    expect(where).toBe(surface)
+    for (const want of ["I'm bringing over a conversation from Claude", 'reply with a short summary', '**Me:**\nPlan the Old Port launch week.', 'The plan is in plan.md.', '- /work/plan.md']) expect(text).toContain(want)
+    for (const no of ['internal note', 'TOOL OUTPUT', 'task-notification']) expect(text).not.toContain(no)
+    expect(await texts(ui)).toContain('Copied for ChatGPT.')
+    expect((await ui.find({ type: 'Link' })).props.href).toBe('https://chatgpt.com/')
+    await ui.press({ key: 'tab-usage' })
+    await ui.unmount()
+  }
+})
+
+test('a picked task and an own task reach the next AI', async ($: any, on: any) => {
+  engine(on)
+  const seen = chat(on)
+  await start($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'tab-switch' })
+  await ui.select({ key: 'task', value: 'opinion' })
+  await ui.press({ key: 'to-gemini' })
+  expect(seen.copied.at(-1).text).toContain('Answer my last question yourself')
+  await ui.select({ key: 'task', value: 'custom' })
+  await ui.press({ key: 'to-gemini' })
+  expect(seen.copied.length).toBe(1)
+  expect(await texts(ui)).toContain('Type your task first')
+  await ui.input({ key: 'own', text: 'Turn it into a budget' })
+  await ui.press({ key: 'to-gemini' })
+  expect(seen.copied.at(-1).text).toContain('Turn it into a budget')
+  await ui.unmount()
+})
+
+test('the hand-off note, the last reply and the whole chat', async ($: any, on: any) => {
+  engine(on)
+  const seen = chat(on)
+  await start($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'tab-switch' })
+  await ui.press({ key: 'note' })
+  expect(seen.filled[0]).toContain('Write a hand-off note')
+  await ui.press({ key: 'last' })
+  expect(seen.copied.at(-1).text).toContain('Day one: the website goes live.')
+  await ui.press({ key: 'chat' })
+  expect(seen.copied.at(-1).text).toContain('## You\n\nPlan the Old Port launch week.')
+  await ui.unmount()
+})
+
+test('text an app will not copy is shown to copy by hand', async ($: any, on: any) => {
+  engine(on)
+  chat(on, ROWS, false)
+  await start($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'tab-switch' })
+  await ui.press({ key: 'to-grok' })
+  const all = await texts(ui)
+  expect(all).toContain('did not confirm the copy')
+  expect(all).toContain('--- End of conversation ---')
+  await ui.unmount()
+})
+
+test('an empty chat says so', async ($: any, on: any) => {
+  engine(on)
+  const seen = chat(on, [])
+  await start($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'tab-switch' })
+  await ui.press({ key: 'to-grok' })
+  expect(await texts(ui)).toContain('no messages to move yet')
+  expect(seen.copied).toEqual([])
+  await ui.unmount()
+})
+
+test('the cost of the last reply and the replies left', async ($: any, on: any) => {
+  engine(on)
+  on('turn.start', (_: unknown, e: any) => ({ turnId: e.turnId }))
+  await start($)
+  await $.session.measure({ ...measured(20, 30), changed: ['rateLimits'] })
+  for (const [i, five] of [24, 30].entries()) {
+    await $.turn.start({ text: 'x', turnId: `t${i}` })
+    await $.turn.complete({ answer: 'x', durationMs: 1, isAborted: false, turnId: `t${i}`, reason: 'answer' })
+    await $.session.measure({ ...measured(five, 30), changed: ['rateLimits'] })
+  }
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const all = await texts(ui)
+  for (const want of ['Last reply', '6%', 'under 1%', 'about 14']) expect(all).toContain(want)
+  await ui.unmount()
+})

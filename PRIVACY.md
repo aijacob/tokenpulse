@@ -31,7 +31,7 @@ Nothing to the developer or any third party. TokenPulse has no server, analytics
 
 ## The plugins for Claude Code and Codex
 
-The Claude Code plugin reads the figures Claude Code already has: your limits, how full the context is, an estimated cost and each turn's token counts. It never reads your prompts, Claude's answers or your files, and makes no network requests. It keeps your last limits, 30 days of daily token totals and which alerts it has shown, in Claude Code's own storage on your computer.
+The Claude Code plugin reads the figures Claude Code already has: your limits, how full the context is, an estimated cost and each turn's token counts. It reads the conversation only when you press one of its copy buttons (Switch AI, Copy last reply, Copy as Markdown), and puts it on your clipboard and nowhere else; you decide where to paste it. It opens none of your files and makes no network requests. It keeps your last limits, 30 days of daily token totals and which alerts it has shown, in Claude Code's own storage on your computer.
 
 The Codex plugin runs on your computer and reads the same usage logs as the companion, numbers only, and the limits Codex reports. It opens no network connections. When Codex uses it, the figures become part of that Codex conversation, so OpenAI receives them as it does anything else in the chat.
 

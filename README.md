@@ -40,7 +40,7 @@ The companion is a Chrome native messaging host. Chrome starts it only when Toke
 
 TokenPulse also comes as a plugin for each, so the figures sit in the app itself. Neither needs the companion or the browser extension.
 
-**Claude Code** (the Code tab of the Claude desktop app, the terminal and VS Code). A bar above the message box shows your 5-hour and weekly limits, their countdowns and how full the context is. `/tokenpulse` opens a panel with pace, tokens and today's total. In a terminal:
+**Claude Code** (the Code tab of the Claude desktop app, the terminal and VS Code). A bar above the message box shows your 5-hour and weekly limits, their countdowns and how full the context is. `/tokenpulse` opens a panel with pace, what the last reply cost, peak hours and tokens. **Switch AI** copies the chat with a task, ready to paste into ChatGPT, Gemini, Grok and others; you can also copy it as Markdown or ask for a hand-off note. In a terminal:
 
 ```
 /plugin install tokenpulse --marketplace aijacob/tokenpulse
@@ -48,7 +48,7 @@ TokenPulse also comes as a plugin for each, so the figures sit in the app itself
 
 On claude.ai or in the desktop app: **Plugins**, **Add**, **Add marketplace**, `aijacob/tokenpulse`, then add TokenPulse. More in [plugins/claude-code](plugins/claude-code).
 
-**Codex.** Ask "Show my TokenPulse usage" for your limits, pace, reset times and tokens. It also brings a panel for apps that can show one. In a terminal:
+**Codex.** Ask "Show my TokenPulse usage" for your limits, pace, reset times and tokens. Ask "Hand this chat off to another AI" to take a conversation elsewhere. It also brings a panel for apps that can show one. In a terminal:
 
 ```
 codex plugin marketplace add aijacob/tokenpulse

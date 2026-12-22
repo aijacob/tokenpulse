@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { summarise } from './companion/summary.mjs';
 import { readCodexLimits } from './companion/codex-limits.mjs';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const PANEL = 'ui://tokenpulse/panel.html';
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MIN = 60_000;

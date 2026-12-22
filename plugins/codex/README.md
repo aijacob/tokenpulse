@@ -2,6 +2,8 @@
 
 Ask Codex "Show my TokenPulse usage" to see your 5-hour and weekly limits, your pace, when they reset, and the tokens Codex and your other coding agents used today and this week.
 
+Ask "Hand this chat off to another AI" for a message to paste into ChatGPT, Claude, Gemini or another AI, with a task if you name one. Codex writes it, so it uses a little of your limit.
+
 ## Install
 
 It needs [Node.js](https://nodejs.org) 18 or newer.
