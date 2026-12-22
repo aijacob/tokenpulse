@@ -10,7 +10,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Context, Limit, Notice, Reading, ReplyCost, Tokens, View } from '../types'
 import {
-  NONE, PACE_TEXT, addTurn, barPace, brief, count, current, dayKey, duration, elapsed, limitName, paceOf, passed, percent,
+  NONE, PACE_TEXT, addTurn, barPace, barParts, brief, count, current, dayKey, duration, elapsed, limitName, paceOf, passed, percent,
   points, readLimits, repliesLeft, replyCost, shortBy, summary, tokensLine,
 } from './figures'
 import { NOTE_REQUEST, SITES, TASKS, filesChanged, handoff, lastReply, markdown, spoken } from './handoff'
@@ -276,13 +276,7 @@ export const register: Register = (on, options) => {
 
     const { Box, Button, Text } = $.ui.resolve(e)
     // What does not fit goes first: the reset times, then the small bars.
-    // A terminal's cells are all one width; an app's text is narrower than the cells it reports.
-    const room = e.props.bodyColumns * (e.surface === 'terminal' ? 1 : 1.5)
-    const n = limits.length || 1
-    const hasSwitch = room >= 28 * n + 34
-    const hasPace = limits.length > 0 && room >= 32 * n + 44
-    const hasResets = room >= 28 * n + 24
-    const hasBars = room >= 22 * n + 24
+    const fits = barParts(limits.length, full !== null, e.props.bodyColumns, e.surface === 'terminal')
     const pace = barPace(limits, at)
 
     return (
@@ -290,9 +284,9 @@ export const register: Register = (on, options) => {
         {limits.map(l => (
           <Box gap={1} alignItems="center" flexShrink={0}>
             <Text dimColor>{limitName(l.kind)}</Text>
-            {hasBars && meter(e.surface === 'terminal', Box, l.used, colorOf(l, at), 8)}
+            {fits.bars && meter(e.surface === 'terminal', Box, l.used, colorOf(l, at), 6)}
             <Text tabular weight="semibold" color={l.used >= 75 || paceOf(l, at) === 'ahead' ? colorOf(l, at) : undefined}>{percent(l.used)}</Text>
-            {hasResets && l.resetsAt !== null && <Text dimColor tabular>{brief(l.resetsAt - at)}</Text>}
+            {fits.resets && l.resetsAt !== null && <Text dimColor tabular>{brief(l.resetsAt - at)}</Text>}
           </Box>
         ))}
         {full && (
@@ -301,9 +295,9 @@ export const register: Register = (on, options) => {
             <Text tabular weight="semibold" color={full.percent >= CONTEXT_FULL ? fillOf(full.percent) : undefined}>{percent(full.percent)}</Text>
           </Box>
         )}
-        {hasPace && pace && <Text color={pace.isFast ? 'warning' : 'success'} wrap="truncate-end">{pace.text}</Text>}
+        {fits.pace && pace && <Text color={pace.isFast ? 'warning' : 'success'} wrap="truncate-end">{pace.text}</Text>}
         <Button key="details" plain dimColor label="Details" onPress={() => show($, 'usage')} />
-        {hasSwitch && <Button key="switch" plain dimColor label="Switch AI" onPress={() => show($, 'switch')} />}
+        {fits.switchAI && <Button key="switch" plain dimColor label="Switch AI" onPress={() => show($, 'switch')} />}
       </Box>
     )
 

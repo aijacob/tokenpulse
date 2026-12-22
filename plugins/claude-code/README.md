@@ -8,7 +8,7 @@ Your Claude limits, pace, context and tokens, above the message box and in a sid
 - **Take it with you:** ask Claude for a hand-off note, copy the last reply into a new chat, or copy the whole chat as Markdown.
 - **Alerts:** one short message when a limit passes 75%, 90% and 100%, and when the context is 80% full. Turn them off in the plugin's settings.
 
-`/tokenpulse bar` hides the bar or brings it back.
+`/tokenpulse bar` hides the bar or brings it back. On claude.ai, the TokenPulse browser extension (3.0.4 or later) shows its own bar in the message box and this one steps aside.
 
 ## Install
 

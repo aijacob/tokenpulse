@@ -56,7 +56,7 @@ test('what does not fit in the bar goes first, and the figures stay', async ($: 
   engine(on)
   await start($)
   await $.session.measure({ ...measured(20, 38), changed: ['rateLimits'] })
-  for (const [surface, bodyColumns, resets, pace] of [['desktop', 80, true, true], ['desktop', 60, true, false], ['mobile', 34, false, false], ['terminal', 120, true, true], ['terminal', 60, false, false]] as const) {
+  for (const [surface, bodyColumns, resets, pace] of [['desktop', 100, true, true], ['desktop', 88, true, false], ['desktop', 70, false, false], ['mobile', 34, false, false], ['terminal', 120, true, true], ['terminal', 60, false, false]] as const) {
     const ui = await $.ui.mount({ ...BAND, surface, props: { ...BAND.props, bodyColumns } })
     const all = await texts(ui)
     for (const want of ['20%', '38%', 'Context']) expect(all).toContain(want)
