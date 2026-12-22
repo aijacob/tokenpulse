@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TokenPulse</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#ffffff, #1b1d21); --text: light-dark(#17191d, #eceef1); --muted: light-dark(#5d636d, #a2a8b3);
+    --track: light-dark(#e4e7ec, #34383f); --line: light-dark(#e4e7ec, #2c3037);
+    --good: light-dark(#0b7a5b, #3ecf9f); --warn: light-dark(#a85b00, #f2a93b); --bad: light-dark(#c02f3a, #ff7480); --calm: light-dark(#2f63c8, #78a6ff);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: var(--color-background-primary, var(--bg)); color: var(--color-text-primary, var(--text)); font: 14px/1.45 var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif); }
+  main { max-width: 560px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0; }
+  h2 { font-size: 14px; font-weight: 600; margin: 24px 0 8px; }
+  button { font: inherit; font-size: 13px; color: inherit; background: none; border: 1px solid var(--track); border-radius: 8px; padding: 4px 12px; min-height: 32px; cursor: pointer; }
+  button:hover { background: var(--line); } button:focus-visible { outline: 2px solid var(--calm); outline-offset: 2px; }
+  button:disabled { opacity: .6; cursor: default; }
+  .limit { margin-bottom: 20px; }
+  .top { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .track { position: relative; height: 8px; border-radius: 4px; background: var(--track); margin: 6px 0; }
+  .fill { height: 100%; border-radius: 4px; }
+  .tick { position: absolute; top: -3px; width: 2px; height: 14px; border-radius: 1px; background: currentColor; opacity: .55; }
+  .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 13px; }
+  .muted { color: var(--color-text-secondary, var(--muted)); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th { font-weight: 500; } th, td { padding: 6px 0 6px 12px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; }
+  thead th { border-top: 0; }
+  .foot { font-size: 12px; margin: 16px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>TokenPulse</h1><button id="again" type="button">Refresh</button></header>
+  <div id="out"><p class="muted">Reading your usage…</p></div>
+</main>
+<script>
+(() => {
+  'use strict';
+  // The MCP Apps messages this panel needs, and no others. Everything is drawn as text.
+  const out = document.getElementById('out'), again = document.getElementById('again');
+  const waiting = new Map();
+  let id = 0, data = null;
+  const post = (m) => parent.postMessage({ jsonrpc: '2.0', ...m }, '*');
+  const ask = (method, params) => new Promise((ok, no) => { waiting.set(++id, { ok, no }); post({ id, method, params }); });
+  const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+
+  const PACE = { ahead: ['Ahead of pace', '--warn'], ontrack: ['On track', '--good'], behind: ['Behind pace, room to spare', '--good'], done: ['Limit reached', '--bad'], unknown: ['Too early to tell', '--calm'] };
+  const num = (n) => { n = Number(n) || 0; return n < 1000 ? String(Math.round(n)) : n < 999500 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M'; };
+  const span = (ms) => { if (!(ms > 0)) return 'now'; const m = Math.round(ms / 6e4); if (m < 1) return 'under a minute'; if (m < 60) return m + ' min'; const h = Math.floor(m / 60); if (h < 24) return m % 60 ? h + ' h ' + (m % 60) + ' min' : h + ' h'; const d = Math.floor(h / 24); return h % 24 ? d + ' d ' + (h % 24) + ' h' : d + ' d'; };
+  const share = (n) => Math.min(100, Math.max(0, Number(n) || 0));
+
+  function draw() {
+    if (!data) return;
+    const now = Date.now(), kids = [];
+    const limits = (Array.isArray(data.limits) ? data.limits : []).filter((l) => l.resetsAt === null || l.resetsAt > now);
+    for (const l of limits) {
+      const [text, tone] = PACE[Object.hasOwn(PACE, l.pace) ? l.pace : 'unknown'];
+      const color = `var(${l.used >= 90 ? '--bad' : tone})`;
+      const fill = el('div', 'fill'); fill.style.width = share(l.used) + '%'; fill.style.background = color;
+      const track = el('div', 'track', fill);
+      if (l.elapsed !== null) { const t = el('div', 'tick'); t.style.left = `calc(${share(l.elapsed)}% - 1px)`; t.title = share(l.elapsed) + '% of the time has passed'; track.append(t); }
+      const pace = el('span', '', text); pace.style.color = color;
+      kids.push(el('section', 'limit', el('div', 'top', el('span', '', l.name + ' limit'), el('span', '', Math.floor(share(l.used)) + '%')), track,
+        el('div', 'meta', pace, el('span', 'muted', l.resetsAt ? 'Resets in ' + span(l.resetsAt - now) : ''))));
+    }
+    if (!limits.length) kids.push(el('p', 'muted', 'Codex has not reported any limits yet. Send a message in Codex, then refresh.'));
+    const agents = Array.isArray(data.agents) ? data.agents : [];
+    if (agents.length) {
+      const cells = (tag, ...v) => el('tr', '', ...v.map((x) => el(tag, '', x)));
+      const body = agents.flatMap((a) => [cells('td', a.name + ', today', num(a.today.sent), num(a.today.cached), num(a.today.received)), cells('td', a.name + ', 7 days', num(a.week.sent), num(a.week.cached), num(a.week.received))]);
+      kids.push(el('h2', '', 'Tokens'), el('div', 'scroll', el('table', '', el('thead', '', cells('th', 'Agent', 'Sent', 'From cache', 'Received')), el('tbody', '', ...body))));
+    }
+    if (data.source === 'logs' && data.readAt) kids.push(el('p', 'foot muted', `Limits as Codex last logged them, ${span(now - data.readAt)} ago.`));
+    kids.push(el('p', 'foot muted', 'Read on this computer. Nothing is sent anywhere.'));
+    out.replaceChildren(...kids);
+  }
+  const take = (r) => { if (r && r.structuredContent) { data = r.structuredContent; draw(); } else if (r && r.isError) out.replaceChildren(el('p', '', 'TokenPulse could not read the usage logs on this computer.')); };
+  function look(ctx) {
+    if (!ctx) return;
+    if (ctx.theme === 'dark' || ctx.theme === 'light') document.documentElement.style.colorScheme = ctx.theme;
+    for (const [k, v] of Object.entries((ctx.styles && ctx.styles.variables) || {})) if (/^--[a-z0-9-]+$/.test(k) && typeof v === 'string') document.documentElement.style.setProperty(k, v);
+  }
+  async function refresh() {
+    again.disabled = true; again.textContent = 'Refreshing';
+    try { take(await ask('tools/call', { name: 'usage', arguments: {} })); } catch { /* keep what is shown */ }
+    again.disabled = false; again.textContent = 'Refresh';
+  }
+
+  addEventListener('message', (e) => {
+    const m = e.data;
+    if (e.source !== parent || !m || m.jsonrpc !== '2.0') return;
+    if (m.method === undefined) { const w = waiting.get(m.id); waiting.delete(m.id); if (w) (m.error ? w.no : w.ok)(m.error || m.result); return; }
+    if (m.method === 'ui/notifications/tool-result') take(m.params);
+    else if (m.method === 'ui/notifications/host-context-changed') look(m.params);
+    else if (m.id !== undefined) post({ id: m.id, result: {} }); // ping, teardown
+  });
+  again.addEventListener('click', refresh);
+  setInterval(draw, 60000);
+  ask('ui/initialize', { appInfo: { name: 'TokenPulse', version: '1.0.0' }, appCapabilities: {}, protocolVersion: '2026-01-26' }).then((r) => {
+    look(r.hostContext);
+    post({ method: 'ui/notifications/initialized' });
+    new ResizeObserver(() => { const b = document.documentElement.getBoundingClientRect(); post({ method: 'ui/notifications/size-changed', params: { width: Math.ceil(b.width), height: Math.ceil(document.body.scrollHeight) } }); }).observe(document.body);
+    // Opened from the sidebar there is no earlier answer to show, so ask for one.
+    setTimeout(() => { if (!data) refresh(); }, 1200);
+  }, () => {});
+})();
+</script>
+</body>
+</html>

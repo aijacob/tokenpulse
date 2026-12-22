@@ -36,6 +36,27 @@ The companion is a Chrome native messaging host. Chrome starts it only when Toke
 
 ![Coding agents in the dashboard](docs/agents.png)
 
+### Inside Claude Code and Codex
+
+TokenPulse also comes as a plugin for each, so the figures sit in the app itself. Neither needs the companion or the browser extension.
+
+**Claude Code** (the Code tab of the Claude desktop app, the terminal and VS Code). A bar above the message box shows your 5-hour and weekly limits, their countdowns and how full the context is. `/tokenpulse` opens a panel with pace, tokens and today's total. In a terminal:
+
+```
+/plugin install tokenpulse --marketplace aijacob/tokenpulse
+```
+
+In the desktop app: **+** next to the message box, **Plugins**, **Add marketplace**, `aijacob/tokenpulse`, then add TokenPulse. More in [plugins/claude-code](plugins/claude-code).
+
+**Codex.** Ask "Show my TokenPulse usage" for your limits, pace, reset times and tokens. It also brings a panel for apps that can show one. In a terminal:
+
+```
+codex plugin marketplace add aijacob/tokenpulse
+codex plugin add tokenpulse@tokenpulse
+```
+
+More in [plugins/codex](plugins/codex).
+
 ## Features
 
 - **A popup that feels like an instrument.** Your limits sit as animated activity rings on an oscilloscope screen: hover a ring or its label to bring it forward, click to see its details. Tabs for Overview, Limits, Tokens and Agents, and the same view in Chrome's side panel.
@@ -155,6 +176,7 @@ images/           bundled photographs (WebP, about 100 KB together)
 vendor/o200k.js   gpt-tokenizer 4.1.2, o200k_base, bundled (MIT)
 fonts/            Archivo variable (SIL OFL 1.1)
 companion/        native messaging host for Claude Code, Codex and Gemini CLI, and its installer
+plugins/          the Claude Code plugin and the Codex plugin; .claude-plugin/ and .agents/ list them
 scripts/audit.mjs security and store-policy self-audit
 scripts/i18n.mjs  checks every translation table against the code
 scripts/dev-key.txt public key that gives the unpacked build its fixed id (stores give their own)

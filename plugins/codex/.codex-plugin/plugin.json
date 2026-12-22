@@ -1,0 +1,39 @@
+{
+  "name": "tokenpulse",
+  "version": "1.0.0",
+  "description": "Your Codex limits, pace and tokens, read on your own computer",
+  "author": {
+    "name": "Athul Iyju Jacob",
+    "email": "aijacob@oldport.ae",
+    "url": "https://github.com/aijacob"
+  },
+  "homepage": "https://github.com/aijacob/tokenpulse",
+  "repository": "https://github.com/aijacob/tokenpulse",
+  "license": "MIT",
+  "keywords": [
+    "usage",
+    "limits",
+    "tokens",
+    "monitoring"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "TokenPulse",
+    "shortDescription": "Codex limits, pace and tokens",
+    "longDescription": "Shows how much of your Codex 5-hour and weekly limits you have used, whether you are ahead of pace, when they reset, and the tokens Codex and your other coding agents used. It runs on your computer and opens no network connections.",
+    "category": "Productivity",
+    "defaultPrompt": [
+      "Show my TokenPulse usage"
+    ],
+    "developerName": "Athul Iyju Jacob",
+    "websiteURL": "https://github.com/aijacob/tokenpulse",
+    "privacyPolicyURL": "https://github.com/aijacob/tokenpulse/blob/main/PRIVACY.md",
+    "brandColor": "#5B8CFF",
+    "capabilities": [
+      "Read"
+    ],
+    "logo": "./assets/icon.png",
+    "composerIcon": "./assets/icon.png"
+  }
+}

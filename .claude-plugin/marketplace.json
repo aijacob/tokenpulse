@@ -1,0 +1,12 @@
+{
+  "name": "tokenpulse",
+  "owner": { "name": "Athul Iyju Jacob", "email": "aijacob@oldport.ae" },
+  "description": "TokenPulse for Claude Code",
+  "plugins": [
+    {
+      "name": "tokenpulse",
+      "source": "./plugins/claude-code",
+      "description": "Your Claude limits, pace, context and tokens, above the prompt and in a side panel"
+    }
+  ]
+}
