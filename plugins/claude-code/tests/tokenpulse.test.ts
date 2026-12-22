@@ -52,6 +52,19 @@ test('the bar shows both limits and the context on every surface', async ($: any
   }
 })
 
+test('what does not fit in the bar goes first, and the figures stay', async ($: any, on: any) => {
+  engine(on)
+  await start($)
+  await $.session.measure({ ...measured(20, 38), changed: ['rateLimits'] })
+  for (const [surface, bodyColumns, resets, pace] of [['desktop', 80, true, true], ['desktop', 60, true, false], ['mobile', 34, false, false], ['terminal', 120, true, true], ['terminal', 60, false, false]] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface, props: { ...BAND.props, bodyColumns } })
+    const all = await texts(ui)
+    for (const want of ['20%', '38%', 'Context']) expect(all).toContain(want)
+    expect([surface, bodyColumns, all.includes('| 2h'), all.includes('On track') || all.includes('Room to spare')]).toEqual([surface, bodyColumns, resets, pace])
+    await ui.unmount()
+  }
+})
+
 test('the pane shows pace, resets, context, tokens and the cost as an estimate', async ($: any, on: any) => {
   engine(on)
   await start($)
@@ -60,9 +73,28 @@ test('the pane shows pace, resets, context, tokens and the cost as an estimate',
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
     const all = await texts(ui)
-    for (const want of ['5-hour limit', '90%', 'Ahead of pace', 'before it resets', 'Resets in 2 h', 'Behind pace', '76k of 200k tokens', '4k', '20k', '500', 'estimated', '$1.23', 'Today, all sessions']) expect(all).toContain(want)
+    for (const want of ['5-hour limit', '90%', 'Ahead of pace', 'before it resets', 'Resets in 2 h', 'Behind pace', '76k of 200k tokens', '4k', '20k', '500', 'estimated', '$1.23']) expect(all).toContain(want)
     await ui.unmount()
   }
+})
+
+test('the day total shows only when it holds more than this session', async ($: any, on: any) => {
+  const d = new Date(START)
+  const key = `day:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  engine(on, undefined, { [key]: { sent: 126_300, cached: 4_200_000, received: 24_100, turns: 31 } })
+  await start($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await texts(ui)).toContain('126k sent, 4.2M re-read from cache, 24.1k received')
+  await ui.unmount()
+})
+
+test('without other sessions there is no day total', async ($: any, on: any) => {
+  engine(on)
+  await start($)
+  await $.turn.complete({ answer: 'x', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', usage: { model: 'm', input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await texts(ui)).not.toContain('Today, all sessions')
+  await ui.unmount()
 })
 
 test('nothing is drawn before there is a figure', async ($: any, on: any) => {

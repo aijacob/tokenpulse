@@ -16,9 +16,11 @@ In a terminal session:
 /plugin install tokenpulse --marketplace aijacob/tokenpulse
 ```
 
-In the Claude desktop app's Code tab: **+** next to the message box, **Plugins**, **Add marketplace**, `aijacob/tokenpulse`, then add TokenPulse.
+On claude.ai or in the Claude desktop app: open **Plugins**, then **Add**, **Add marketplace**, enter `aijacob/tokenpulse`, and add TokenPulse. It is then on your account, and loads in sessions you start afterwards.
 
 It needs Claude Code 2.1.287 or later, or 2.1.286 in the desktop app. Limits appear after Claude's first reply, on a Claude subscription.
+
+Anthropic documents plugins like this one for the Code tab, the terminal and VS Code. We have also seen it draw in a normal chat. A chat in the cloud keeps nothing from other chats, so there the panel leaves out the day's total and `/tokenpulse bar` lasts for that chat.
 
 ## What it can see
 
