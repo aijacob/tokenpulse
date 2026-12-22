@@ -98,7 +98,13 @@ It fails if the manifest asks for more than it needs, if any source writes HTML 
 
 ## Install
 
-**Microsoft Edge:** [TokenPulse on Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/lkagoedebhhngphdhlhcfbmfajbkpfap). The Chrome Web Store, Firefox and Opera listings are in review.
+**Chrome, Brave, Vivaldi and Arc:** [TokenPulse on the Chrome Web Store](https://chromewebstore.google.com/detail/mbbiehiphkomdoponnegoibdjfjkbfpm)
+
+**Microsoft Edge:** [TokenPulse on Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/lkagoedebhhngphdhlhcfbmfajbkpfap)
+
+**Firefox and Opera:** in review.
+
+Stores review every version, so the latest [release](https://github.com/aijacob/tokenpulse/releases/latest) can be ahead of them.
 
 From GitHub:
 
