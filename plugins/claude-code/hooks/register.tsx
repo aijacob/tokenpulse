@@ -1,17 +1,21 @@
 // TokenPulse for Claude Code: your limits, pace, context and tokens, above the prompt and in a pane.
 //
-// It reads figures only: what Claude Code already reports about limits, context and cost, and how
-// many tokens each turn used. It never looks at your prompts, Claude's answers or your files, and it
-// makes no network requests and starts no programs.
+// The bar and the usage panel read figures only: what Claude Code already reports about limits, context
+// and cost, and how many tokens each turn used. The conversation is read in one place, conversation(),
+// and only when you press a button that copies it. It goes to your clipboard and nowhere else.
+// There are no network requests, no files and no other programs.
 
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Context, Limit, Reading, Tokens } from '../types'
+import type { Context, Limit, Notice, Reading, ReplyCost, Tokens, View } from '../types'
 import {
   NONE, PACE_TEXT, addTurn, barPace, brief, count, current, dayKey, duration, elapsed, limitName, paceOf, passed, percent,
-  readLimits, shortBy, summary, tokensLine,
+  points, readLimits, repliesLeft, replyCost, shortBy, summary, tokensLine,
 } from './figures'
+import { NOTE_REQUEST, SITES, TASKS, filesChanged, handoff, lastReply, markdown, spoken } from './handoff'
+import type { Said } from './handoff'
+import { peak } from './peak'
 import type { Pace } from './figures'
 
 const PANE = 'tokenpulse'
@@ -27,6 +31,12 @@ const session = atom({ plugin: 'tokenpulse', key: 'session' } as const, NONE, { 
 const today = atom({ plugin: 'tokenpulse', key: 'today' } as const, NONE, { shape: 'tokens-1' })
 const now = atom({ plugin: 'tokenpulse', key: 'now' } as const, 0, { shape: 'now-1' })
 const isBarOn = atom({ plugin: 'tokenpulse', key: 'isBarOn' } as const, true, { shape: 'bar-1' })
+
+const replies = atom({ plugin: 'tokenpulse', key: 'replies' } as const, [] as ReplyCost[], { shape: 'replies-1' })
+const view = atom({ plugin: 'tokenpulse', key: 'view' } as const, 'usage' as View, { shape: 'view-1' })
+const task = atom({ plugin: 'tokenpulse', key: 'task' } as const, 'continue', { shape: 'task-1' })
+const ownTask = atom({ plugin: 'tokenpulse', key: 'ownTask' } as const, '', { shape: 'own-1' })
+const notice = atom({ plugin: 'tokenpulse', key: 'notice' } as const, null as Notice | null, { shape: 'notice-1' })
 
 type Usage = Awaited<ReturnType<EngineInterface['session']['usage']>>
 type Measured = Pick<Usage, 'context' | 'rateLimits' | 'cost' | 'promptCache'>
@@ -104,6 +114,62 @@ const setBar = async ($: EngineInterface, on: boolean): Promise<void> => {
   await $.store.set('bar', on)
 }
 
+// ---------- hand-off and switching AI ----------
+
+type Surface = NonNullable<Parameters<EngineInterface['ui']['copy']>[0]['surface']>
+// Text an app would not copy, shown in the panel to copy by hand. In memory only, until the next button.
+let byHand = ''
+
+async function conversation($: EngineInterface): Promise<{ said: Said[]; files: string[] }> {
+  const rows = await $.session.messages()
+  return { said: spoken(rows), files: filesChanged(rows) }
+}
+const say = ($: EngineInterface, text: string, next: { href: string; name: string } | null = null, isShowingText = false) =>
+  update($, notice, () => ({ text, href: next?.href ?? null, name: next?.name ?? null, isShowingText }))
+
+/** Copies on the surface the press came from, and says what to do next. */
+async function copyAnd($: EngineInterface, surface: Surface, text: string, done: string, next: { href: string; name: string } | null): Promise<void> {
+  byHand = ''
+  const copied = await $.ui.copy({ text, surface })
+  if (copied.isCopied) return void (await say($, done, next))
+  byHand = text
+  await say($, 'This app did not confirm the copy. If pasting gives nothing, copy the text below.', next, true)
+}
+const dateOf = async ($: EngineInterface): Promise<string> => new Date(await $.clock.now()).toISOString().slice(0, 10)
+
+async function moveTo($: EngineInterface, surface: Surface, site: (typeof SITES)[number]): Promise<void> {
+  const id = await read($, task)
+  const own = await read($, ownTask)
+  if (id === 'custom' && !own.trim()) return void (await say($, 'Type your task first and press Enter, then pick an AI.'))
+  const { said, files } = await conversation($)
+  if (!said.length) return void (await say($, 'There are no messages to move yet.'))
+  const made = handoff(said, files, id, own, await dateOf($))
+  const short = made.left ? ` ${made.left} older message${made.left === 1 ? ' was' : 's were'} left out to fit.` : ''
+  await copyAnd($, surface, made.text, `Copied for ${site.name}.${short} Open it, paste into the message box, check it, then send.`, { href: site.url, name: site.name })
+}
+async function copyChat($: EngineInterface, surface: Surface): Promise<void> {
+  const { said } = await conversation($)
+  if (!said.length) return void (await say($, 'There are no messages to copy yet.'))
+  await copyAnd($, surface, markdown(said, await dateOf($)), 'The whole chat is on your clipboard as Markdown.', null)
+}
+async function copyLast($: EngineInterface, surface: Surface): Promise<void> {
+  const text = lastReply((await conversation($)).said)
+  if (!text) return void (await say($, 'There is no reply from Claude to carry over yet.'))
+  await copyAnd($, surface, text, 'Claude’s last reply is on your clipboard. Open a new chat and paste it.', { href: 'https://claude.ai/new', name: 'a new chat' })
+}
+async function askNote($: EngineInterface, surface: Surface): Promise<void> {
+  if ((await $.prompt.read()).text.trim()) return void (await say($, 'Your message box has text in it. Clear it first.'))
+  const filled = await $.prompt.fill({ text: NOTE_REQUEST })
+  if (filled.isFilled) return void (await say($, 'Added to your message box. Send it, then press “Copy last reply”.'))
+  await copyAnd($, surface, NOTE_REQUEST, 'The request is on your clipboard. Paste it into the message box and send it, then press “Copy last reply”.', null)
+}
+
+const show = async ($: EngineInterface, which: View): Promise<void> => {
+  await update($, view, () => which)
+  await update($, notice, () => null)
+  await $.ui.open({ id: PANE, title: TITLE })
+}
+
 const PACE_COLOR: Record<Pace, string> = { ahead: 'warning', ontrack: 'success', behind: 'success', done: 'error', unknown: 'inactive' }
 const colorOf = (l: Limit, at: number): string => (l.used >= 90 ? 'error' : PACE_COLOR[paceOf(l, at)])
 const fillOf = (full: number): string => (full >= 90 ? 'error' : full >= CONTEXT_FULL ? 'warning' : 'suggestion')
@@ -111,11 +177,14 @@ const fillOf = (full: number): string => (full >= 90 ? 'error' : full >= CONTEXT
 export const register: Register = (on, options) => {
   const alerts = options.alerts !== false
   let isContextTold = false
+  // The limits as the running turn began, to see what its reply cost.
+  let before: Limit[] | null = null
+  let isAnswered = false
 
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'tokenpulse',
-      description: 'Show your limits, pace, context and tokens. "/tokenpulse bar" turns the bar on or off',
+      description: 'Show your limits, pace and tokens. Add "switch" to move this chat to another AI, or "bar" to turn the bar on or off',
     })
     const at = await $.clock.now()
     await update($, now, () => at)
@@ -139,6 +208,11 @@ export const register: Register = (on, options) => {
 
   on('session.measure', async ($, e, next) => {
     const limits = await keep($, e)
+    if (before && isAnswered && limits.length) {
+      const spent = replyCost(before, limits)
+      before = null
+      if (spent) await update($, replies, list => [...(list ?? []), spent].slice(-20))
+    }
     if (alerts) {
       await alertOn($, limits, await $.clock.now())
       const full = e.context.percent ?? 0
@@ -152,8 +226,19 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      const seen = await read($, reading)
+      before = seen?.isLive ? seen.limits : null
+      isAnswered = false
+    }
+
+    return next(e)
+  })
+
   on('turn.complete', async ($, e, next) => {
     const { usage } = e
+    if (e.agentId === undefined) isAnswered = true
     if (usage) {
       const isMain = e.agentId === undefined
       await update($, session, t => addTurn(t ?? NONE, usage, isMain))
@@ -169,9 +254,13 @@ export const register: Register = (on, options) => {
       await setBar($, isOn)
       return { text: isOn ? 'TokenPulse bar is on.' : 'TokenPulse bar is off. Type /tokenpulse bar to bring it back.', isTextDisplayOnly: true }
     }
+    if (/^(switch|handoff|hand-off|move)$/i.test(e.args.trim())) {
+      await show($, 'switch')
+      return { text: 'Pick a task and an AI in the TokenPulse panel.', isTextDisplayOnly: true }
+    }
     const at = await $.clock.now()
     const limits = current(await read($, reading), at)
-    await $.ui.open({ id: PANE, title: TITLE })
+    await show($, 'usage')
     const text = summary(limits, await read($, context), at)
 
     return { text: text || 'Your limits show here after Claude’s first reply.', isTextDisplayOnly: true }
@@ -190,6 +279,7 @@ export const register: Register = (on, options) => {
     // A terminal's cells are all one width; an app's text is narrower than the cells it reports.
     const room = e.props.bodyColumns * (e.surface === 'terminal' ? 1 : 1.5)
     const n = limits.length || 1
+    const hasSwitch = room >= 28 * n + 34
     const hasPace = limits.length > 0 && room >= 32 * n + 44
     const hasResets = room >= 28 * n + 24
     const hasBars = room >= 22 * n + 24
@@ -212,7 +302,8 @@ export const register: Register = (on, options) => {
           </Box>
         )}
         {hasPace && pace && <Text color={pace.isFast ? 'warning' : 'success'} wrap="truncate-end">{pace.text}</Text>}
-        <Button key="details" plain dimColor label="Details" onPress={async () => { await $.ui.open({ id: PANE, title: TITLE }) }} />
+        <Button key="details" plain dimColor label="Details" onPress={() => show($, 'usage')} />
+        {hasSwitch && <Button key="switch" plain dimColor label="Switch AI" onPress={() => show($, 'switch')} />}
       </Box>
     )
 
@@ -228,7 +319,16 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Button, Link, Text } = $.ui.resolve(e)
+    const which = await read($, view)
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const tabs = (
+      <Box gap={1}>
+        <Button key="tab-usage" label="Usage" variant={which === 'usage' ? 'primary' : 'secondary'} onPress={() => show($, 'usage')} />
+        <Button key="tab-switch" label="Switch AI" variant={which === 'switch' ? 'primary' : 'secondary'} onPress={() => show($, 'switch')} />
+      </Box>
+    )
+    if (which === 'switch') return switching()
+
     const at = await read($, now)
     const seen = await read($, reading)
     const limits = current(seen, at)
@@ -237,6 +337,10 @@ export const register: Register = (on, options) => {
     const day = await read($, today)
     const usd = await read($, cost)
     const warm = await read($, cacheUntil)
+    const costs = await read($, replies)
+    const last = costs.at(-1)
+    const more = repliesLeft(costs, limits)
+    const hours = peak(at)
     const isOn = await read($, isBarOn)
     const isTerminal = e.surface === 'terminal'
     // A chat in the cloud keeps nothing from other chats, so its total would only repeat this session.
@@ -260,6 +364,7 @@ export const register: Register = (on, options) => {
 
     return (
       <Box flexDirection="column" gap={1}>
+        {tabs}
         {!limits.length && <Text dimColor>Your limits show here after Claude’s first reply, on a Claude subscription.</Text>}
         {limits.map(l => {
           const gone = elapsed(l, at)
@@ -278,6 +383,14 @@ export const register: Register = (on, options) => {
           )
         })}
         {seen && !seen.isLive && limits.length > 0 && <Text dimColor>{`Last seen ${duration(at - seen.at)} ago. Updates after Claude’s next reply.`}</Text>}
+        {last && (
+          <Box flexDirection="column">
+            <Text weight="semibold">Last reply</Text>
+            {row('5-hour limit', points(last.session))}
+            {last.weekly !== null && row('Weekly limit', points(last.weekly))}
+            {more && row('Replies left at this rate', `about ${more.n}`)}
+          </Box>
+        )}
         {full && (
           <Box flexDirection="column">
             <Box justifyContent="space-between" gap={2}>
@@ -302,13 +415,57 @@ export const register: Register = (on, options) => {
             <Text dimColor tabular>{tokensLine(day)}</Text>
           </Box>
         )}
-        <Text dimColor>
-          Claude’s weekday peak hours do not shorten these limits in Claude Code on Pro and Max. <Link href="https://www.anthropic.com/news/higher-limits-spacex">Anthropic, 6 May 2026</Link>
-        </Text>
+        {hours && (
+          <Box flexDirection="column">
+            <Text weight="semibold" color={hours.isOn ? 'warning' : undefined}>{hours.isOn ? `Peak hours, for another ${duration(hours.changesIn)}` : `Peak hours start in ${duration(hours.changesIn)}`}</Text>
+            <Text dimColor>In Claude chats on Free, Pro and Max the 5-hour limit runs out faster then. Claude Code on Pro and Max is exempt.</Text>
+          </Box>
+        )}
         <Box gap={1}>
           <Button key="bar" label={isOn ? 'Hide the bar' : 'Show the bar'} onPress={() => setBar($, !isOn)} />
         </Box>
       </Box>
     )
+
+    async function switching() {
+      const chosen = await read($, task)
+      const own = await read($, ownTask)
+      const said = await read($, notice)
+      const { Link } = $.ui.resolve(e)
+      // Phones draw no dropdown or text field, so there the tasks are buttons.
+      const fields = e.surface === 'mobile' ? null : $.ui.resolve(e)
+      return (
+        <Box flexDirection="column" gap={1}>
+          {tabs}
+          {said && (
+            <Box flexDirection="column" gap={0}>
+              <Text color="success">{said.text}</Text>
+              {said.href !== null && <Link href={said.href}>{`Open ${said.name}`}</Link>}
+              {said.isShowingText && byHand !== '' && <Text mono>{byHand}</Text>}
+            </Box>
+          )}
+          <Box flexDirection="column" gap={0}>
+            <Text weight="semibold">Take this chat to another AI</Text>
+            <Text dimColor>Pick what it should do, then the AI. The chat is copied for you to paste there.</Text>
+          </Box>
+          {fields
+            ? <fields.Select key="task" label="Task" value={chosen} options={TASKS.map(t => ({ value: t.id, label: t.label }))} onSelect={(value: string) => { void update($, task, () => value) }} />
+            : <Box gap={1} flexWrap="wrap">{TASKS.filter(t => t.id !== 'custom').map(t => <Button key={`task-${t.id}`} label={t.label} variant={t.id === chosen ? 'primary' : 'secondary'} onPress={() => update($, task, () => t.id)} />)}</Box>}
+          {fields && chosen === 'custom' && <fields.Input key="own" label="Your task" placeholder="What should the next AI do?" value={own} submitLabel="save" onInput={(value: string) => { void update($, ownTask, () => value.slice(0, 2000)) }} onSubmit={(value: string) => { void update($, ownTask, () => value.slice(0, 2000)) }} />}
+          <Box gap={1} flexWrap="wrap">
+            {SITES.map(site => <Button key={`to-${site.id}`} label={site.name} onPress={press => moveTo($, press.surface, site)} />)}
+          </Box>
+          <Box flexDirection="column" gap={0}>
+            <Text weight="semibold">Take it with you</Text>
+            <Text dimColor>For a fresh Claude chat when this one gets long: ask for a note, send it, then copy the reply.</Text>
+          </Box>
+          <Box gap={1} flexWrap="wrap">
+            <Button key="note" label="Ask for a hand-off note" onPress={press => askNote($, press.surface)} />
+            <Button key="last" label="Copy last reply" onPress={press => copyLast($, press.surface)} />
+            <Button key="chat" label="Copy as Markdown" onPress={press => copyChat($, press.surface)} />
+          </Box>
+        </Box>
+      )
+    }
   })
 }

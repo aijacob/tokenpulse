@@ -38,6 +38,25 @@ await test('Countdowns, shares of the window and the run-out estimate', () => {
   assert.equal(claude.elapsed({ kind: 'constructor', used: 1, resetsAt: now + HOUR }, now), null);
   assert.equal(claude.count(999_949), '1M'); assert.equal(claude.count(76_000), '76k'); assert.equal(claude.percent(0.4), '<1%');
 });
+await test('Peak hours match the extension, around the clock and across clock changes', async () => {
+  const { peakNow } = await import('../src/lib/peak.js');
+  const { peak } = await import('../plugins/claude-code/hooks/peak.ts');
+  for (const from of [Date.UTC(2026, 11, 21), Date.UTC(2027, 2, 12), Date.UTC(2026, 9, 30)]) for (let i = 0; i < 24 * 8; i++) {
+    const t = from + i * HOUR + 17 * 60_000, want = peakNow(undefined, t), got = peak(t);
+    assert.equal(got.isOn, want.active, new Date(t).toISOString());
+    assert.equal(t + got.changesIn, want.active ? want.end : want.next.start, new Date(t).toISOString());
+  }
+});
+await test('A long hand-off fits, keeps the first and last messages and says what it left out', async () => {
+  const { handoff, spoken, PASTE_LIMIT } = await import('../plugins/claude-code/hooks/handoff.ts');
+  const said = spoken(Array.from({ length: 60 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', text: `message ${i} ${'x'.repeat(4000)}` })));
+  const h = handoff(said, [], 'check', '', '2026-12-22');
+  assert.ok(h.text.length < PASTE_LIMIT + 1500, String(h.text.length));
+  assert.ok(h.left > 0 && h.text.includes(`_[${h.left} messages in the middle left out to fit]_`));
+  assert.ok(h.text.includes('message 0 ') && h.text.includes('message 59 ') && h.text.includes("Check Claude's last reply"));
+  const one = handoff([{ role: 'user', text: 'y'.repeat(200_000) }], [], 'nonsense', '', 'd');
+  assert.ok(one.text.length < PASTE_LIMIT && one.text.includes('[cut to fit]'));
+});
 await test('A limit is dropped once its reset has passed', () => {
   assert.deepEqual(claude.current({ limits: [five(88, -1)], at: now, isLive: false }, now), []);
   assert.equal(codex.limitOf({ usedPercent: 88, windowMinutes: 300, resetsAt: now - 1 }, now), null);

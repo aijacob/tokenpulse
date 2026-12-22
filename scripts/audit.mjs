@@ -150,9 +150,12 @@ else pass('Unpacked build keeps one fixed extension id for the companion; store 
   const listed = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? listed(p) : [p]; });
   for (const f of listed(join(ROOT, 'plugins', 'claude-code', 'hooks'))) {
     const src = readFileSync(f, 'utf8'), rel = relative(ROOT, f);
-    const nouns = [...src.matchAll(/\$\.([a-z]+)\b/g)].map((x) => x[1]).filter((x) => !['clock', 'command', 'session', 'state', 'store', 'ui'].includes(x));
+    const nouns = [...src.matchAll(/\$\.([a-z]+)\b/g)].map((x) => x[1]).filter((x) => !['clock', 'command', 'prompt', 'session', 'state', 'store', 'ui'].includes(x));
     if (nouns.length) fail(`${rel} reaches ${[...new Set(nouns)].join(', ')}; it may only read usage and draw`);
-    if (/session\.messages|e\.answer|prompt\.submit|tool\.call/.test(src)) fail(`${rel} looks at messages, prompts or tool calls`);
+    if (/e\.answer|prompt\.submit|tool\.call|turn\.step/.test(src)) fail(`${rel} looks at prompts, answers or tool calls`);
+    // The conversation is read in one function, which only the copy buttons call.
+    const reads = (src.match(/session\.messages/g) || []).length;
+    if (reads && !(reads === 1 && /async function conversation\(\$: EngineInterface\)[^\n]*\n  const rows = await \$\.session\.messages\(\)/.test(src))) fail(`${rel} reads the conversation outside conversation()`);
   }
   const server = join(ROOT, 'plugins', 'codex', 'server');
   for (const f of listed(server)) {
@@ -163,7 +166,7 @@ else pass('Unpacked build keeps one fixed extension id for the companion; store 
   for (const f of readdirSync(join(server, 'companion'))) {
     if (readFileSync(join(server, 'companion', f), 'utf8') !== readFileSync(join(ROOT, 'companion', f), 'utf8')) fail(`plugins/codex/server/companion/${f} differs from companion/${f}; copy it again`);
   }
-  if (problems.length === before) pass('Plugins: Claude Code plugin only reads usage and draws; Codex plugin makes no network calls and uses the companion\'s own readers');
+  if (problems.length === before) pass('Plugins: Claude Code plugin reads usage, and the conversation only for its copy buttons; Codex plugin makes no network calls and uses the companion\'s own readers');
 }
 
 // Workflows: actions pinned to a commit, no values pasted into shell code, writing only where needed.

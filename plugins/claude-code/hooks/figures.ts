@@ -1,6 +1,6 @@
 // The sums and wording behind what TokenPulse draws. No engine calls, so tests can check them.
 
-import type { Context, Limit, Reading, Tokens } from '../types'
+import type { Context, Limit, Reading, ReplyCost, Tokens } from '../types'
 
 const MIN = 60_000
 const HOUR = 60 * MIN
@@ -62,6 +62,27 @@ export function shortBy(limit: Limit, now: number): number | null {
   const short = limit.resetsAt - now - lasts
   return short >= 5 * MIN ? short : null
 }
+
+const windowOf = (l: Limit): number => (l.resetsAt === null ? 0 : Math.round(l.resetsAt / (10 * MIN)))
+/** What a reply cost, from the limits before and after it; null when the window changed under it. */
+export function replyCost(before: Limit[], after: Limit[]): ReplyCost | null {
+  const pick = (list: Limit[], kind: string) => list.find(l => l.kind === kind)
+  const [b, a] = [pick(before, 'five_hour'), pick(after, 'five_hour')]
+  if (!b || !a || windowOf(a) !== windowOf(b) || a.used < b.used) return null
+  const [wb, wa] = [pick(before, 'seven_day'), pick(after, 'seven_day')]
+  const weekly = wb && wa && windowOf(wa) === windowOf(wb) && wa.used >= wb.used ? wa.used - wb.used : null
+  return { window: windowOf(a), session: a.used - b.used, weekly }
+}
+/** Replies left in the 5-hour limit if the next ones cost what the last few did; at least two are needed. */
+export function repliesLeft(costs: ReplyCost[], limits: Limit[]): { n: number; from: number } | null {
+  const l = limits.find(x => x.kind === 'five_hour')
+  if (!l || l.used >= 100) return null
+  const recent = costs.filter(c => c.window === windowOf(l) && c.session > 0).slice(-8)
+  if (recent.length < 2) return null
+  const each = recent.reduce((sum, c) => sum + c.session, 0) / recent.length
+  return { n: Math.floor((100 - l.used) / each), from: recent.length }
+}
+export const points = (n: number): string => (n === 0 ? 'under 1%' : `${Math.round(n * 10) / 10}%`)
 
 export function duration(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return 'now'

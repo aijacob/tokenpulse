@@ -1,9 +1,11 @@
 # TokenPulse for Claude Code
 
-Your Claude limits, pace, context and tokens, above the message box and in a side panel.
+Your Claude limits, pace, context and tokens, above the message box and in a side panel, and a quick way to take a chat to another AI.
 
-- **The bar:** your 5-hour and weekly limits with a countdown to each reset, and how full the context is. A figure turns amber when you are ahead of pace and red from 90%.
-- **The panel** (`/tokenpulse`): each limit with its pace, how much of the window has passed and, when you are going too fast, how long before the reset it runs out. Also the context, tokens in this session, an estimate at API prices, and today's total across sessions.
+- **The bar:** your 5-hour and weekly limits with a countdown to each reset, your pace, and how full the context is. A figure turns amber when you are ahead of pace and red from 90%.
+- **The panel** (`/tokenpulse`): each limit with its pace, how much of the window has passed and, when you are going too fast, how long before the reset it runs out. Also what the last reply cost, about how many replies are left, peak hours, the context, tokens in this session, an estimate at API prices, and today's total across sessions.
+- **Switch AI** (`/tokenpulse switch`): pick a task (continue, second opinion, check, improve, research, or your own), then ChatGPT, Gemini, Grok, Perplexity, DeepSeek, Le Chat, Copilot, Kimi or a new Claude chat. The conversation is copied with the task and the files Claude changed. Open the link, paste, check it, then send.
+- **Take it with you:** ask Claude for a hand-off note, copy the last reply into a new chat, or copy the whole chat as Markdown.
 - **Alerts:** one short message when a limit passes 75%, 90% and 100%, and when the context is 80% full. Turn them off in the plugin's settings.
 
 `/tokenpulse bar` hides the bar or brings it back.
@@ -24,7 +26,7 @@ Anthropic documents plugins like this one for the Code tab, the terminal and VS 
 
 ## What it can see
 
-Only figures Claude Code already has: limits, context, cost and token counts. It never reads your prompts, Claude's answers or your files, and it makes no network requests and starts no programs. `claude plugin validate` lists everything it calls.
+Figures Claude Code already has: limits, context, cost and token counts. It reads the conversation only when you press a button that copies it, and puts it on your clipboard and nowhere else. It makes no network requests, opens no files and starts no programs. `claude plugin validate` lists everything it calls.
 
 ## Test
 
