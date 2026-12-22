@@ -1,6 +1,6 @@
 # Rebuilding vendor/o200k.js
 
-`vendor/o200k.js` is the o200k_base tokenizer from [gpt-tokenizer](https://github.com/niieani/gpt-tokenizer) 4.1.2 (MIT), bundled into one ES module with esbuild 0.24.0. It is the only generated file in TokenPulse; everything else ships exactly as written.
+`vendor/o200k.js` is the o200k_base tokenizer from [gpt-tokenizer](https://github.com/niieani/gpt-tokenizer) 4.1.2 (MIT), bundled into one ES module with esbuild 0.28.1. It is the only generated file in TokenPulse; everything else ships exactly as written.
 
 Tested on Ubuntu 24.04 with Node.js 22 and npm 10 (any OS with Node.js 18 or newer works):
 
