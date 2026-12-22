@@ -4,5 +4,8 @@
   },
   "extDescription": {
     "message": "Yapay zekâ sohbet ve kodlama limitlerinden ne kadar kullandığını, hızını ve sıfırlanma zamanlarını gör. Gizli, cihazında."
+  },
+  "commandOpen": {
+    "message": "TokenPulse'u aç"
   }
 }

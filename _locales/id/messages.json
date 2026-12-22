@@ -4,5 +4,8 @@
   },
   "extDescription": {
     "message": "Lihat berapa batas chat dan coding AI yang terpakai, laju Anda, dan kapan tiap batas direset. Privat, di perangkat Anda."
+  },
+  "commandOpen": {
+    "message": "Buka TokenPulse"
   }
 }

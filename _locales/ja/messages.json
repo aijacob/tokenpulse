@@ -4,5 +4,8 @@
   },
   "extDescription": {
     "message": "AIチャットとコーディングの上限をどれだけ使ったか、ペース、各上限のリセット時刻を確認できます。データは端末内だけに保存されます。"
+  },
+  "commandOpen": {
+    "message": "TokenPulse を開く"
   }
 }

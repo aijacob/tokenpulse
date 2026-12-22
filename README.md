@@ -102,7 +102,7 @@ It fails if the manifest asks for more than it needs, if any source writes HTML 
 
 From GitHub:
 
-1. Download the latest release zip and unzip it.
+1. Download `tokenpulse-<version>-unpacked.zip` from the latest release and unzip it. It keeps one fixed extension id, which the companion for coding agents trusts.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and pick the folder that contains `manifest.json`.
 4. Every AI is on. In the settings page that opens, turn off any you don't use.
@@ -141,13 +141,19 @@ src/content/      page-hook (page world), adapters and content (isolated world, 
 src/ui/           popup and side panel, shared components and view model
 src/dashboard/    full dashboard
 src/options/      settings
-src/lib/          shared logic: usage parsing, pace, peak hours, settings, providers, DOM builder
+src/lib/          shared logic: usage parsing, pace, peak hours, settings, providers, DOM builder,
+                  translations; sidepanel.js (Chrome) and sidepanel.firefox.js (Firefox's sidebar)
+src/i18n/         one translation table per language
+_locales/         store name, summary and shortcut name per language
 images/           bundled photographs (WebP, about 100 KB together)
 vendor/o200k.js   gpt-tokenizer 4.1.2, o200k_base, bundled (MIT)
 fonts/            Archivo variable (SIL OFL 1.1)
 companion/        native messaging host for Claude Code, Codex and Gemini CLI, and its installer
-scripts/audit.mjs security self-audit
-scripts/pack.mjs  builds the store, unpacked, Firefox and companion zips
+scripts/audit.mjs security and store-policy self-audit
+scripts/i18n.mjs  checks every translation table against the code
+scripts/dev-key.txt public key that gives the unpacked build its fixed id (stores give their own)
+scripts/pack.mjs  builds the store, unpacked, Firefox and companion zips. The store zip has no key;
+                  the Firefox zip swaps in sidepanel.firefox.js and sets its add-on id
 scripts/publish.mjs submits a package to the Chrome Web Store or Edge Add-ons (used by the release workflow)
 tests/            end-to-end test against mocked sites, fake agent logs and a stand-in Codex
 ```
@@ -162,4 +168,4 @@ TokenPulse is an independent open-source project. It isn't made by, endorsed by 
 
 ## Licence
 
-MIT, by Athul Iyju Jacob. Archivo is licensed under the SIL Open Font License 1.1 (`fonts/OFL.txt`). gpt-tokenizer is MIT (`vendor/gpt-tokenizer.LICENSE`).
+MIT, by Athul Iyju Jacob. Archivo is licensed under the SIL Open Font License 1.1 (`fonts/OFL.txt`). gpt-tokenizer is MIT (`vendor/gpt-tokenizer-LICENSE.txt`).

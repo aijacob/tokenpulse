@@ -2,9 +2,9 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "short_name": "TokenPulse",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "__MSG_extDescription__",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzISzdwd1gbj/3i9Mjyozf8RnDughsruyly3JbvxplfXq7V+DO+0+kz0s883cb8Gqzt6c6jisS1bq8KiMjHwUPEMDpZQCFJv39ndpwl4YtRrxe3bj/M0gPFQJFHRGCrAbSczn6aFp+GGG7aN2Lrd9U0cn3cOrJX+Jakzqu6MkThoTtUhu096NsUTmIF+d5MmjsM42GQ41MmcWqFn5mGQN9Z4xqAaSsZTZ5ItnWq4ZWPJLdc4OrAs9DMTY0op3EjFiebMTmh2XYPfF5oFzrrHZJlmmrO1ek3jA9omeW0LP24gn2VunfFYn7YKKg/s0tlwWan6k3konol90ialgrDcvTQIDAQAB",
+  "homepage_url": "https://github.com/aijacob/tokenpulse",
   "minimum_chrome_version": "116",
   "incognito": "not_allowed",
   "permissions": [
@@ -58,7 +58,7 @@
         "default": "Alt+Shift+T",
         "mac": "Alt+Shift+T"
       },
-      "description": "Open TokenPulse"
+      "description": "__MSG_commandOpen__"
     }
   },
   "side_panel": {

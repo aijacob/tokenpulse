@@ -21,3 +21,9 @@ jobs:
         run: node scripts/i18n.mjs
       - name: Syntax check
         run: for f in $(find src companion -name '*.js' -o -name '*.mjs'); do node --check "$f"; done
+      - name: Build the packages
+        run: node scripts/pack.mjs
+      - name: Mozilla's add-on linter on the Firefox build
+        run: |
+          npx -y addons-linter@10.18.0 --output json dist/tokenpulse-*-firefox.zip > lint.json || true
+          node -e "const d=require('./lint.json'); for (const k of ['errors','warnings']) for (const x of d[k]) console.log(k, x.code, x.file||'', x.message); if (d.summary.errors || d.summary.warnings) process.exit(1); console.log('No errors or warnings')"

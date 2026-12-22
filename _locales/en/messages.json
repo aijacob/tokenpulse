@@ -6,5 +6,9 @@
   "extDescription": {
     "message": "See how much of your AI chat and coding limits you have used, your pace, and when each one resets. Private, on your device.",
     "description": "Store summary, at most 132 characters"
+  },
+  "commandOpen": {
+    "message": "Open TokenPulse",
+    "description": "Name of the keyboard shortcut that opens the popup"
   }
 }

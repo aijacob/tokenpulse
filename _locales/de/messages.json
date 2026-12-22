@@ -4,5 +4,8 @@
   },
   "extDescription": {
     "message": "Sieh, wie viel deiner KI-Chat- und Coding-Limits du verbraucht hast, dein Tempo und wann jedes zurückgesetzt wird. Privat, lokal."
+  },
+  "commandOpen": {
+    "message": "TokenPulse öffnen"
   }
 }
