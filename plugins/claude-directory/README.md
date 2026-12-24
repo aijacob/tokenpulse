@@ -21,6 +21,7 @@ It draws in Claude Code 2.1.287 or later (terminal, VS Code, and the Code tab of
 ## What it reads, keeps and sends
 
 - **Reads:** the figures Claude Code already has: your limits and their reset times, how full the context is, the estimated cost, and each turn's token counts. When you press an AI in Switch AI, it checks that your message box is empty, so nothing you are writing is replaced.
+- **When:** at the start of a session, when Claude Code measures usage, and when a turn starts and ends, to count its tokens and what the reply cost. It passes every event on unchanged.
 - **Does not read:** your conversation, Claude's replies, your files, your memory or your environment.
 - **Keeps, in Claude Code's own storage on your computer:** the last limits seen, 30 days of daily token totals, which alerts it has shown, and whether the bar is on.
 - **Sends:** nothing. It makes no network requests and starts no other programs. The links in Switch AI open only when you press them.
