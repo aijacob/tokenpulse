@@ -105,9 +105,9 @@ async function readToday($: EngineInterface): Promise<void> {
   await update($, today, () => total ?? NONE)
 }
 
-const setBar = async ($: EngineInterface, on: boolean): Promise<void> => {
-  await update($, isBarOn, () => on)
-  await $.store.set('bar', on)
+async function setBar($: EngineInterface, isOn: boolean): Promise<void> {
+  await update($, isBarOn, () => isOn)
+  await $.store.set('bar', isOn)
 }
 
 const show = async ($: EngineInterface, which: View): Promise<void> => {
