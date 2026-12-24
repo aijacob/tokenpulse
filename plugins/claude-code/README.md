@@ -12,15 +12,30 @@ Your Claude limits, pace, context and tokens, above the message box and in a sid
 
 ## Install
 
-In a terminal session:
+Install it in each place you use. A computer and a claude.ai account keep their plugins separately.
+
+**The desktop app's Code tab, for sessions on your computer**
+
+1. Open a session that runs on your computer, and select **+** beside the message box.
+2. Select **Plugins**. If the app shows a list of plugins next, select **Add marketplace** there.
+3. Enter `aijacob/tokenpulse`, add TokenPulse, and choose your user account when it asks where.
+4. Start a new session. The bar appears above the message box after the first reply.
+
+This needs [Git](https://git-scm.com/downloads) on your computer. A plugin that is only on your claude.ai account may not load here.
+
+**A terminal, or VS Code's terminal**
 
 ```
 /plugin install tokenpulse --marketplace aijacob/tokenpulse
 ```
 
-On claude.ai or in the Claude desktop app: open **Plugins**, then **Add**, **Add marketplace**, enter `aijacob/tokenpulse`, and add TokenPulse. It is then on your account, and loads in sessions you start afterwards.
+On your computer this also covers the desktop app's Code tab and VS Code, because all three read the same settings.
 
-It needs Claude Code 2.1.287 or later, or 2.1.286 in the desktop app. Limits appear after Claude's first reply, on a Claude subscription.
+**Chats and cloud sessions**
+
+On claude.ai or in the app's sidebar, open **Plugins**, then **Add**, **Add marketplace**, enter `aijacob/tokenpulse`, and add TokenPulse. It is then on your account, and loads in sessions you start afterwards.
+
+It needs Claude Code 2.1.287 or later, or 2.1.286 in the desktop app. Limits appear after Claude's first reply, on a Claude subscription. The app does not draw plugins in WSL sessions, or in SSH sessions when the plugin is only on your computer.
 
 Anthropic documents plugins like this one for the Code tab, the terminal and VS Code. We have also seen it draw in a normal chat. A chat in the cloud keeps nothing from other chats, so there the panel leaves out the day's total and `/tokenpulse bar` lasts for that chat.
 

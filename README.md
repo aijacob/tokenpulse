@@ -46,7 +46,7 @@ TokenPulse also comes as a plugin for each, so the figures sit in the app itself
 /plugin install tokenpulse --marketplace aijacob/tokenpulse
 ```
 
-On claude.ai or in the desktop app: **Plugins**, **Add**, **Add marketplace**, `aijacob/tokenpulse`, then add TokenPulse. More in [plugins/claude-code](plugins/claude-code).
+In the desktop app's Code tab, open a session on your computer, then **+** beside the message box, **Plugins**, **Add marketplace**, `aijacob/tokenpulse`, and add TokenPulse. Chats and cloud sessions take it from your claude.ai account instead. Steps for each are in [plugins/claude-code](plugins/claude-code#install).
 
 **Codex.** Ask "Show my TokenPulse usage" for your limits, pace, reset times and tokens. Ask "Hand this chat off to another AI" to take a conversation elsewhere. It also brings a panel for apps that can show one. In a terminal:
 
