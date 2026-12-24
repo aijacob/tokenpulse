@@ -6,6 +6,7 @@
 // Fails (exit 1) if the extension asks for more than it needs, could run injected markup,
 // could talk to a server that is not an AI site, or keeps data where web pages can reach it.
 
+import { differing } from './directory-plugin.mjs';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
@@ -157,6 +158,13 @@ else pass('Unpacked build keeps one fixed extension id for the companion; store 
     const reads = (src.match(/session\.messages/g) || []).length;
     if (reads && !(reads === 1 && /async function conversation\(\$: EngineInterface\)[^\n]*\n  const rows = await \$\.session\.messages\(\)/.test(src))) fail(`${rel} reads the conversation outside conversation()`);
   }
+  // The edition for Anthropic's plugin directory never reads the conversation, and shares everything else.
+  for (const f of listed(join(ROOT, 'plugins', 'claude-directory', 'hooks'))) {
+    const src = readFileSync(f, 'utf8'), rel = relative(ROOT, f);
+    const calls = [...src.matchAll(/\$\.([a-z]+)\.([a-zA-Z]+)/g)].map((x) => `${x[1]}.${x[2]}`).filter((x) => !['clock.every', 'clock.now', 'command.register', 'prompt.fill', 'prompt.read', 'session.usage', 'store.delete', 'store.get', 'store.keys', 'store.set', 'ui.copy', 'ui.open', 'ui.resolve', 'ui.toast'].includes(x));
+    if (calls.length || /messages|e\.answer|prompt\.submit|tool\.call|turn\.step/.test(src.replace(/no messages/g, ''))) fail(`${rel} can read the conversation, or calls ${[...new Set(calls)].join(', ') || 'something new'}`);
+  }
+  if (differing().length) fail(`plugins/claude-directory is out of date; run node scripts/directory-plugin.mjs (${differing().join(', ')})`);
   const server = join(ROOT, 'plugins', 'codex', 'server');
   for (const f of listed(server)) {
     const src = readFileSync(f, 'utf8'), rel = relative(ROOT, f);
@@ -166,7 +174,7 @@ else pass('Unpacked build keeps one fixed extension id for the companion; store 
   for (const f of readdirSync(join(server, 'companion'))) {
     if (readFileSync(join(server, 'companion', f), 'utf8') !== readFileSync(join(ROOT, 'companion', f), 'utf8')) fail(`plugins/codex/server/companion/${f} differs from companion/${f}; copy it again`);
   }
-  if (problems.length === before) pass('Plugins: Claude Code plugin reads usage, and the conversation only for its copy buttons; Codex plugin makes no network calls and uses the companion\'s own readers');
+  if (problems.length === before) pass('Plugins: Claude Code plugin reads usage, and the conversation only for its copy buttons; the directory edition never does; Codex plugin makes no network calls and uses the companion\'s own readers');
 }
 
 // Workflows: actions pinned to a commit, no values pasted into shell code, writing only where needed.

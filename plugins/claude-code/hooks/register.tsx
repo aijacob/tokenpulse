@@ -1,8 +1,7 @@
 // TokenPulse for Claude Code: your limits, pace, context and tokens, above the prompt and in a pane.
 //
 // The bar and the usage panel read figures only: what Claude Code already reports about limits, context
-// and cost, and how many tokens each turn used. The conversation is read in one place, conversation(),
-// and only when you press a button that copies it. It goes to your clipboard and nowhere else.
+// and cost, and how many tokens each turn used. Switch AI is in switch.tsx.
 // There are no network requests, no files and no other programs.
 
 import { atom, read, update } from 'claude-code'
@@ -13,10 +12,9 @@ import {
   NONE, PACE_TEXT, addTurn, barPace, barParts, brief, count, current, dayKey, duration, elapsed, limitName, paceOf, passed, percent,
   points, readLimits, repliesLeft, replyCost, shortBy, summary, tokensLine,
 } from './figures'
-import { NOTE_REQUEST, SITES, TASKS, filesChanged, handoff, lastReply, markdown, spoken } from './handoff'
-import type { Said } from './handoff'
-import { peak } from './peak'
 import type { Pace } from './figures'
+import { peak } from './peak'
+import { switching } from './switch'
 
 const PANE = 'tokenpulse'
 const TITLE = 'TokenPulse'
@@ -34,8 +32,6 @@ const isBarOn = atom({ plugin: 'tokenpulse', key: 'isBarOn' } as const, true, { 
 
 const replies = atom({ plugin: 'tokenpulse', key: 'replies' } as const, [] as ReplyCost[], { shape: 'replies-1' })
 const view = atom({ plugin: 'tokenpulse', key: 'view' } as const, 'usage' as View, { shape: 'view-1' })
-const task = atom({ plugin: 'tokenpulse', key: 'task' } as const, 'continue', { shape: 'task-1' })
-const ownTask = atom({ plugin: 'tokenpulse', key: 'ownTask' } as const, '', { shape: 'own-1' })
 const notice = atom({ plugin: 'tokenpulse', key: 'notice' } as const, null as Notice | null, { shape: 'notice-1' })
 
 type Usage = Awaited<ReturnType<EngineInterface['session']['usage']>>
@@ -112,56 +108,6 @@ async function readToday($: EngineInterface): Promise<void> {
 const setBar = async ($: EngineInterface, on: boolean): Promise<void> => {
   await update($, isBarOn, () => on)
   await $.store.set('bar', on)
-}
-
-// ---------- hand-off and switching AI ----------
-
-type Surface = NonNullable<Parameters<EngineInterface['ui']['copy']>[0]['surface']>
-// Text an app would not copy, shown in the panel to copy by hand. In memory only, until the next button.
-let byHand = ''
-
-async function conversation($: EngineInterface): Promise<{ said: Said[]; files: string[] }> {
-  const rows = await $.session.messages()
-  return { said: spoken(rows), files: filesChanged(rows) }
-}
-const say = ($: EngineInterface, text: string, next: { href: string; name: string } | null = null, isShowingText = false) =>
-  update($, notice, () => ({ text, href: next?.href ?? null, name: next?.name ?? null, isShowingText }))
-
-/** Copies on the surface the press came from, and says what to do next. */
-async function copyAnd($: EngineInterface, surface: Surface, text: string, done: string, next: { href: string; name: string } | null): Promise<void> {
-  byHand = ''
-  const copied = await $.ui.copy({ text, surface })
-  if (copied.isCopied) return void (await say($, done, next))
-  byHand = text
-  await say($, 'This app did not confirm the copy. If pasting gives nothing, copy the text below.', next, true)
-}
-const dateOf = async ($: EngineInterface): Promise<string> => new Date(await $.clock.now()).toISOString().slice(0, 10)
-
-async function moveTo($: EngineInterface, surface: Surface, site: (typeof SITES)[number]): Promise<void> {
-  const id = await read($, task)
-  const own = await read($, ownTask)
-  if (id === 'custom' && !own.trim()) return void (await say($, 'Type your task first and press Enter, then pick an AI.'))
-  const { said, files } = await conversation($)
-  if (!said.length) return void (await say($, 'There are no messages to move yet.'))
-  const made = handoff(said, files, id, own, await dateOf($))
-  const short = made.left ? ` ${made.left} older message${made.left === 1 ? ' was' : 's were'} left out to fit.` : ''
-  await copyAnd($, surface, made.text, `Copied for ${site.name}.${short} Open it, paste into the message box, check it, then send.`, { href: site.url, name: site.name })
-}
-async function copyChat($: EngineInterface, surface: Surface): Promise<void> {
-  const { said } = await conversation($)
-  if (!said.length) return void (await say($, 'There are no messages to copy yet.'))
-  await copyAnd($, surface, markdown(said, await dateOf($)), 'The whole chat is on your clipboard as Markdown.', null)
-}
-async function copyLast($: EngineInterface, surface: Surface): Promise<void> {
-  const text = lastReply((await conversation($)).said)
-  if (!text) return void (await say($, 'There is no reply from Claude to carry over yet.'))
-  await copyAnd($, surface, text, 'Claude’s last reply is on your clipboard. Open a new chat and paste it.', { href: 'https://claude.ai/new', name: 'a new chat' })
-}
-async function askNote($: EngineInterface, surface: Surface): Promise<void> {
-  if ((await $.prompt.read()).text.trim()) return void (await say($, 'Your message box has text in it. Clear it first.'))
-  const filled = await $.prompt.fill({ text: NOTE_REQUEST })
-  if (filled.isFilled) return void (await say($, 'Added to your message box. Send it, then press “Copy last reply”.'))
-  await copyAnd($, surface, NOTE_REQUEST, 'The request is on your clipboard. Paste it into the message box and send it, then press “Copy last reply”.', null)
 }
 
 const show = async ($: EngineInterface, which: View): Promise<void> => {
@@ -321,7 +267,7 @@ export const register: Register = (on, options) => {
         <Button key="tab-switch" label="Switch AI" variant={which === 'switch' ? 'primary' : 'secondary'} onPress={() => show($, 'switch')} />
       </Box>
     )
-    if (which === 'switch') return switching()
+    if (which === 'switch') return switching($, e, tabs)
 
     const at = await read($, now)
     const seen = await read($, reading)
@@ -420,46 +366,5 @@ export const register: Register = (on, options) => {
         </Box>
       </Box>
     )
-
-    async function switching() {
-      const chosen = await read($, task)
-      const own = await read($, ownTask)
-      const said = await read($, notice)
-      const { Link } = $.ui.resolve(e)
-      // Phones draw no dropdown or text field, so there the tasks are buttons.
-      const fields = e.surface === 'mobile' ? null : $.ui.resolve(e)
-      return (
-        <Box flexDirection="column" gap={1}>
-          {tabs}
-          {said && (
-            <Box flexDirection="column" gap={0}>
-              <Text color="success">{said.text}</Text>
-              {said.href !== null && <Link href={said.href}>{`Open ${said.name}`}</Link>}
-              {said.isShowingText && byHand !== '' && <Text mono>{byHand}</Text>}
-            </Box>
-          )}
-          <Box flexDirection="column" gap={0}>
-            <Text weight="semibold">Take this chat to another AI</Text>
-            <Text dimColor>Pick what it should do, then the AI. The chat is copied for you to paste there.</Text>
-          </Box>
-          {fields
-            ? <fields.Select key="task" label="Task" value={chosen} options={TASKS.map(t => ({ value: t.id, label: t.label }))} onSelect={(value: string) => { void update($, task, () => value) }} />
-            : <Box gap={1} flexWrap="wrap">{TASKS.filter(t => t.id !== 'custom').map(t => <Button key={`task-${t.id}`} label={t.label} variant={t.id === chosen ? 'primary' : 'secondary'} onPress={() => update($, task, () => t.id)} />)}</Box>}
-          {fields && chosen === 'custom' && <fields.Input key="own" label="Your task" placeholder="What should the next AI do?" value={own} submitLabel="save" onInput={(value: string) => { void update($, ownTask, () => value.slice(0, 2000)) }} onSubmit={(value: string) => { void update($, ownTask, () => value.slice(0, 2000)) }} />}
-          <Box gap={1} flexWrap="wrap">
-            {SITES.map(site => <Button key={`to-${site.id}`} label={site.name} onPress={press => moveTo($, press.surface, site)} />)}
-          </Box>
-          <Box flexDirection="column" gap={0}>
-            <Text weight="semibold">Take it with you</Text>
-            <Text dimColor>For a fresh Claude chat when this one gets long: ask for a note, send it, then copy the reply.</Text>
-          </Box>
-          <Box gap={1} flexWrap="wrap">
-            <Button key="note" label="Ask for a hand-off note" onPress={press => askNote($, press.surface)} />
-            <Button key="last" label="Copy last reply" onPress={press => copyLast($, press.surface)} />
-            <Button key="chat" label="Copy as Markdown" onPress={press => copyChat($, press.surface)} />
-          </Box>
-        </Box>
-      )
-    }
   })
 }
