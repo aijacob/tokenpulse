@@ -49,12 +49,13 @@ await test('Peak hours match the extension, around the clock and across clock ch
 });
 await test('A long hand-off fits, keeps the first and last messages and says what it left out', async () => {
   const { handoff, spoken, PASTE_LIMIT } = await import('../plugins/claude-code/hooks/handoff.ts');
+  const { taskOf } = await import('../plugins/claude-code/hooks/tasks.ts');
   const said = spoken(Array.from({ length: 60 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', text: `message ${i} ${'x'.repeat(4000)}` })));
-  const h = handoff(said, [], 'check', '', '2026-12-22');
+  const h = handoff(said, [], taskOf('check'), '', '2026-12-22');
   assert.ok(h.text.length < PASTE_LIMIT + 1500, String(h.text.length));
   assert.ok(h.left > 0 && h.text.includes(`_[${h.left} messages in the middle left out to fit]_`));
   assert.ok(h.text.includes('message 0 ') && h.text.includes('message 59 ') && h.text.includes("Check Claude's last reply"));
-  const one = handoff([{ role: 'user', text: 'y'.repeat(200_000) }], [], 'nonsense', '', 'd');
+  const one = handoff([{ role: 'user', text: 'y'.repeat(200_000) }], [], taskOf('nonsense'), '', 'd');
   assert.ok(one.text.length < PASTE_LIMIT && one.text.includes('[cut to fit]'));
 });
 await test('A limit is dropped once its reset has passed', () => {

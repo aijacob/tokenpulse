@@ -6,7 +6,7 @@
     {
       "name": "tokenpulse",
       "source": "./plugins/claude-code",
-      "description": "Your Claude limits, pace, context and tokens above the prompt, and this chat handed to another AI in two clicks"
+      "description": "Your Claude limits, pace, context and tokens above the prompt, and a quick way to take a chat to another AI"
     }
   ]
 }
