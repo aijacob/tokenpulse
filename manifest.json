@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "short_name": "TokenPulse",
-  "version": "3.0.4",
+  "version": "3.0.5",
   "description": "__MSG_extDescription__",
   "homepage_url": "https://github.com/aijacob/tokenpulse",
   "minimum_chrome_version": "116",
@@ -19,20 +19,15 @@
   "host_permissions": [
     "https://claude.ai/*",
     "https://chatgpt.com/*",
-    "https://chat.openai.com/*",
     "https://gemini.google.com/*",
     "https://grok.com/*",
     "https://www.perplexity.ai/*",
-    "https://perplexity.ai/*",
     "https://chat.deepseek.com/*",
     "https://chat.mistral.ai/*",
     "https://copilot.microsoft.com/*",
     "https://www.kimi.com/*",
-    "https://kimi.com/*",
     "https://www.kimi.ai/*",
-    "https://kimi.ai/*",
-    "https://cursor.com/*",
-    "https://www.cursor.com/*"
+    "https://cursor.com/*"
   ],
   "optional_host_permissions": [
     "https://status.claude.com/*",
@@ -75,7 +70,7 @@
     "128": "icons/icon128.png"
   },
   "content_security_policy": {
-    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; img-src 'self' data:; style-src 'self'; font-src 'self'; connect-src 'self' https://claude.ai https://status.claude.com https://status.openai.com; require-trusted-types-for 'script'; trusted-types 'none'"
+    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; img-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https://claude.ai https://status.claude.com https://status.openai.com; require-trusted-types-for 'script'; trusted-types 'none'"
   },
   "default_locale": "en"
 }

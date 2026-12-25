@@ -234,11 +234,11 @@
   };
 
   const HOSTS = {
-    'claude.ai': 'claude', 'chatgpt.com': 'chatgpt', 'chat.openai.com': 'chatgpt', 'gemini.google.com': 'gemini',
-    'grok.com': 'grok', 'www.perplexity.ai': 'perplexity', 'perplexity.ai': 'perplexity', 'chat.deepseek.com': 'deepseek',
+    'claude.ai': 'claude', 'chatgpt.com': 'chatgpt', 'gemini.google.com': 'gemini',
+    'grok.com': 'grok', 'www.perplexity.ai': 'perplexity', 'chat.deepseek.com': 'deepseek',
     'chat.mistral.ai': 'mistral', 'copilot.microsoft.com': 'copilot',
-    'www.kimi.com': 'kimi', 'kimi.com': 'kimi', 'www.kimi.ai': 'kimi', 'kimi.ai': 'kimi',
-    'cursor.com': 'cursor', 'www.cursor.com': 'cursor',
+    'www.kimi.com': 'kimi', 'www.kimi.ai': 'kimi',
+    'cursor.com': 'cursor',
   };
 
   const id = HOSTS[location.hostname] || null;

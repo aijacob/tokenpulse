@@ -78,10 +78,15 @@
   // on claude.ai. Where this extension shows its own, the plugin's steps aside so there is one bar.
   // Only TokenPulse's is touched, by the plugin name on its buttons; other plugins' rows stay.
   const yielded = new Set();
+  let stepping = false;
+  const inside = new WeakSet(); // rows whose own content is being watched
   function pluginBar(step) {
+    stepping = step && provider === 'claude';
     for (const n of yielded) if (!step || !n.isConnected) { n.style.removeProperty('display'); yielded.delete(n); }
     if (!step || provider !== 'claude') return;
     for (const row of document.querySelectorAll('[data-plugin-drawn="AbovePrompt"]')) {
+      // A row goes in empty and is drawn a moment later, so what is inside it is watched too.
+      if (row.shadowRoot && !inside.has(row)) { inside.add(row); redraw.observe(row.shadowRoot, { childList: true, subtree: true }); }
       if (!row.shadowRoot?.querySelector('[data-press-plugin="tokenpulse"]')) continue;
       const site = row.closest('[data-engine-site]');
       // The frame around the rows goes too when there is no other plugin's row in it: the site, and
@@ -96,12 +101,27 @@
       yielded.add(box);
     }
   }
+  // Claude redraws its message box and the rows above it as you work. These run before the page is
+  // painted, so neither a second bar nor a missing one is seen in between.
+  let onRedraw = null;
+  const redraw = new MutationObserver((list) => {
+    if (retired || !list.some((m) => m.addedNodes.length || m.removedNodes.length)) return;
+    if (stepping) pluginBar(true);
+    onRedraw?.();
+  });
+  redraw.observe(document.documentElement, { childList: true, subtree: true });
   const retire = () => {
     retired = true;
+    redraw.disconnect();
     pluginBar(false);
     for (const n of document.querySelectorAll(HOSTS)) if (mine.has(n)) n.remove();
   };
   sweep();
+  // Until the message box and the settings are in, the bar is on its way: hold its place rather than
+  // show the pill or the plugin's bar for a moment first.
+  const HOLD_MS = 8000;
+  let missingSince = Date.now();
+  if (provider === 'claude') { pluginBar(true); timers.push(setTimeout(() => { if (!pill.ready() && !retired) pluginBar(false); }, HOLD_MS)); }
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const CHAT = /^[A-Za-z0-9_-]{1,128}$/;
@@ -624,11 +644,13 @@
       // Cursor's dashboard has no chat: only the left-panel section shows there.
       const off = QUIET || P.show === false || (P.hideOn || []).includes(provider);
       const docked = drawDocks(off);
-      if (dismissed) { pluginBar(docked); return; }
-      // With the bar in the message box, the floating pill steps aside; it returns if the box can't be found.
-      const hidden = off || (P.placement !== 'floating' && docked);
+      const held = holding(off, docked);
+      drawn = `${docked}|${held}`;
+      if (dismissed) { pluginBar(docked || held); return; }
+      // With the bar in the message box, the floating pill steps aside; it returns if the box stays missing.
+      const hidden = off || (P.placement !== 'floating' && (docked || held));
       box.classList.toggle('hide', hidden);
-      pluginBar(showing());
+      pluginBar(held || showing());
       if (hidden) return;
       box.classList.toggle('small', P.size === 'small');
       applyTheme(P.look !== 'app');
@@ -1449,6 +1471,14 @@
       return wrap;
     }
 
+    // The message box goes missing for a moment when a page loads or Claude rebuilds it. The bar's
+    // place is held for a while before the floating pill stands in for it.
+    function holding(off, docked) {
+      if (off || docked || state?.pill?.placement === 'floating') { missingSince = 0; return false; }
+      if (!missingSince) missingSince = Date.now();
+      return Date.now() - missingSince < HOLD_MS;
+    }
+    let drawn = ''; // what the last render showed: docked or not, held or not
     // Whether the limits are on screen, in the message box or in the floating pill.
     const showing = () => !!docks.bar?.host.isConnected || (!!state && !dismissed && box.isConnected && !box.classList.contains('hide'));
     // Draws or removes both docks. Returns true when the bar sits in the message box.
@@ -1524,7 +1554,19 @@
     }
 
     // Sites rebuild their composer and menus as you move around; put the docks back when they do.
-    let lastDocked = null;
+    const settle = (off) => {
+      const docked = drawDocks(off);
+      const held = holding(off, docked);
+      if (drawn !== `${docked}|${held}`) render(); else pluginBar(held || showing());
+    };
+    // As soon as the message box is back, not at the next check.
+    let redock = null;
+    onRedraw = () => {
+      if (redock || !box || !state || docks.bar?.host.isConnected) return;
+      const P = state.pill || {};
+      if (P.placement === 'floating' || QUIET || P.show === false || (P.hideOn || []).includes(provider)) return;
+      redock = setTimeout(() => { redock = null; if (!retired && alive() && !docks.bar?.host.isConnected && adapter.composerInput?.()) settle(false); }, 60);
+    };
     every(() => {
       if (retired) return;
       if (!alive()) { retire(); return; }
@@ -1534,10 +1576,8 @@
       const off = QUIET || P.show === false || (P.hideOn || []).includes(provider);
       const barGone = P.placement !== 'floating' && !off && !docks.bar?.host.isConnected;
       const sideGone = P.sidebar !== false && !docks.side?.host.isConnected;
-      pluginBar(showing());
-      if (!barGone && !sideGone) { placeTop(); return; }
-      const docked = drawDocks(off);
-      if (docked !== lastDocked) { lastDocked = docked; render(); }
+      if (!barGone && !sideGone) { pluginBar(showing()); placeTop(); return; }
+      settle(off);
     }, 1500);
 
     function place(pos) {
@@ -1625,6 +1665,6 @@
     // For the service worker, when the dashboard moves a chat: a hand-off sized for pasting.
     const handoffFor = (to) => { const h = to === 'cursor' ? fitForCursor() : handoffText(PASTE_LIMIT); return { n: h.n, left: h.left, text: h.text, title: title() }; };
     const setReturn = (from) => { if (from && SITES[from.provider]) { returnTo = { provider: from.provider, task: typeof from.task === 'string' ? from.task.slice(0, 120) : null }; if (state) render(); } };
-    return { update, chatTokens, replyCost, fullContext: setFull, draft: setDraft, wants, handoffFor, prefill, setReturn };
+    return { ready: () => !!state, update, chatTokens, replyCost, fullContext: setFull, draft: setDraft, wants, handoffFor, prefill, setReturn };
   })();
 })();
