@@ -92,7 +92,7 @@
       const method = methodOf(input, init);
       if (host === 'claude.ai') watchClaude(url, method, result);
       else if (host === 'grok.com') watchGrok(url, method, init, result);
-      else if (host === 'chatgpt.com' || host === 'chat.openai.com') watchChatGPT(url, method, result);
+      else if (host === 'chatgpt.com') watchChatGPT(url, method, result);
     } catch { /* never break the page */ }
     return result;
   };

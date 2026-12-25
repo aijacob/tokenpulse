@@ -21,7 +21,9 @@ const pass = (msg) => passes.push(msg);
 
 const m = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'));
 const ALLOWED_PERMISSIONS = new Set(['alarms', 'notifications', 'scripting', 'sidePanel']);
-const AI_HOSTS = ['claude.ai', 'chatgpt.com', 'chat.openai.com', 'gemini.google.com', 'grok.com', 'www.perplexity.ai', 'perplexity.ai', 'chat.deepseek.com', 'chat.mistral.ai', 'copilot.microsoft.com', 'www.kimi.com', 'kimi.com', 'www.kimi.ai', 'kimi.ai', 'cursor.com', 'www.cursor.com'];
+const AI_HOSTS = ['claude.ai', 'chatgpt.com', 'gemini.google.com', 'grok.com', 'www.perplexity.ai', 'chat.deepseek.com', 'chat.mistral.ai', 'copilot.microsoft.com', 'www.kimi.com', 'www.kimi.ai', 'cursor.com'];
+// Addresses that only forward to one above (checked 25 December 2026): access to them would go unused.
+const FORWARDS = ['chat.openai.com', 'perplexity.ai', 'kimi.com', 'kimi.ai', 'www.cursor.com'];
 
 if (m.manifest_version !== 3) fail('Manifest must be version 3');
 const extra = (m.permissions || []).filter((p) => !ALLOWED_PERMISSIONS.has(p));
@@ -29,6 +31,8 @@ if (extra.length) fail(`Unexpected permissions: ${extra.join(', ')}`); else pass
 // The AI sites are granted at install so every AI works from the start; nothing else may be.
 const hostOf = (o) => o.replace(/^https:\/\//, '').replace(/\/\*$/, '');
 const badHosts = (m.host_permissions || []).filter((o) => !o.startsWith('https://') || !AI_HOSTS.includes(hostOf(o)));
+const forwards = [...(m.host_permissions || []), ...(m.optional_host_permissions || [])].filter((o) => FORWARDS.includes(hostOf(o)));
+if (forwards.length) fail(`Access to addresses that only forward elsewhere: ${forwards.join(', ')}`);
 if (badHosts.length) fail(`Install-time host access beyond the AI sites: ${badHosts.join(', ')}`); else pass(`Install-time host access limited to the ${(m.host_permissions || []).length} AI site patterns`);
 if ((m.host_permissions || []).some((o) => /<all_urls>|\*:\/\/\*|https:\/\/\*\//.test(o))) fail('Wildcard host access found');
 const optExtra = (m.optional_permissions || []).filter((p) => p !== 'nativeMessaging');
@@ -45,7 +49,7 @@ const csp = m.content_security_policy?.extension_pages || '';
 for (const d of ["script-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "require-trusted-types-for 'script'", "trusted-types 'none'"]) {
   if (!csp.includes(d)) fail(`CSP is missing: ${d}`);
 }
-if (/unsafe-(inline|eval)|wasm-unsafe|\bhttp:/.test(csp)) fail('CSP allows unsafe sources');
+if (/unsafe-(inline|eval)|wasm-unsafe|\bhttp:|data:|blob:|\*/.test(csp)) fail('CSP allows unsafe sources');
 if (!problems.some((p) => p.startsWith('CSP'))) pass('Strict CSP with Trusted Types on every extension page');
 
 // ---------- source ----------

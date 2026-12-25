@@ -16,7 +16,7 @@ export const PROVIDERS = [
   },
   {
     id: 'chatgpt', name: 'ChatGPT', maker: 'OpenAI',
-    hosts: ['chatgpt.com', 'chat.openai.com'], matches: ['https://chatgpt.com/*', 'https://chat.openai.com/*'],
+    hosts: ['chatgpt.com'], matches: ['https://chatgpt.com/*'],
     limits: 'partial', reading: 'steady',
     note: N_('Exact token counts, since ChatGPT uses the same tokenizer TokenPulse ships with. ChatGPT only reports a limit once you are close to it.'),
   },
@@ -34,7 +34,7 @@ export const PROVIDERS = [
   },
   {
     id: 'perplexity', name: 'Perplexity', maker: 'Perplexity',
-    hosts: ['www.perplexity.ai', 'perplexity.ai'], matches: ['https://www.perplexity.ai/*', 'https://perplexity.ai/*'],
+    hosts: ['www.perplexity.ai'], matches: ['https://www.perplexity.ai/*'],
     limits: 'none', reading: 'beta',
     note: N_('Token counts only.'),
   },
@@ -58,14 +58,14 @@ export const PROVIDERS = [
   },
   {
     id: 'kimi', name: 'Kimi', maker: 'Moonshot AI',
-    hosts: ['www.kimi.com', 'kimi.com', 'www.kimi.ai', 'kimi.ai'],
-    matches: ['https://www.kimi.com/*', 'https://kimi.com/*', 'https://www.kimi.ai/*', 'https://kimi.ai/*'],
+    hosts: ['www.kimi.com', 'www.kimi.ai'],
+    matches: ['https://www.kimi.com/*', 'https://www.kimi.ai/*'],
     limits: 'none', reading: 'beta',
     note: N_('Token counts only, estimated, since Kimi does not publish its chat quotas or tokenizer.'),
   },
   {
     id: 'cursor', name: 'Cursor', maker: 'SpaceX (Grok Build)', chat: false,
-    hosts: ['cursor.com', 'www.cursor.com'], matches: ['https://cursor.com/*', 'https://www.cursor.com/*'],
+    hosts: ['cursor.com'], matches: ['https://cursor.com/*'],
     limits: 'real', reading: 'beta',
     note: N_('Plan usage from your cursor.com dashboard while a cursor.com tab is open. Cursor, now called Grok Build, does not publish this, so it may change.'),
   },
@@ -83,7 +83,7 @@ export function providerForUrl(url) {
 // The address of one chat, from the id TokenPulse stores for it.
 // Kimi runs the same app at kimi.ai and kimi.com with separate sign-ins, so its links use the
 // address the person was last on (`origin`, remembered by the service worker).
-const KIMI_ORIGINS = ['https://www.kimi.ai', 'https://kimi.ai', 'https://www.kimi.com', 'https://kimi.com'];
+const KIMI_ORIGINS = ['https://www.kimi.ai', 'https://www.kimi.com'];
 const kimiOrigin = (o) => (KIMI_ORIGINS.includes(o) ? o : 'https://www.kimi.ai');
 
 export const chatUrl = (provider, chatId, origin = null) => {
