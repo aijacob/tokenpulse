@@ -26,6 +26,6 @@ It draws in Claude Code 2.1.287 or later (terminal, VS Code, and the Code tab of
 - **Keeps, in Claude Code's own storage on your computer:** the last limits seen, 30 days of daily token totals, which alerts it has shown, and whether the bar is on.
 - **Sends:** nothing. It makes no network requests and starts no other programs. The links in Switch AI open only when you press them.
 
-[Privacy policy](https://github.com/aijacob/tokenpulse/blob/main/PRIVACY.md). Made by Athul Iyju Jacob. Questions and problems: aijacob@oldport.ae or [the issue tracker](https://github.com/aijacob/tokenpulse/issues). MIT licence.
+[Privacy policy](https://github.com/aijacob/tokenpulse/blob/main/PRIVACY.md). Made by Athul Iyju Jacob. Questions and problems: aijacob@oldport.ae or [the issue tracker](https://github.com/aijacob/tokenpulse/issues). Apache 2.0 licence.
 
 ChatGPT, Gemini, Grok and the other AI names belong to their owners. TokenPulse is not affiliated with them or with Anthropic.

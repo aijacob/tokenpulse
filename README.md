@@ -196,4 +196,10 @@ TokenPulse is an independent open-source project. It isn't made by, endorsed by 
 
 ## Licence
 
-MIT, by Athul Iyju Jacob. Archivo is licensed under the SIL Open Font License 1.1 (`fonts/OFL.txt`). gpt-tokenizer is MIT (`vendor/gpt-tokenizer-LICENSE.txt`).
+Apache 2.0, by Athul Iyju Jacob. Archivo is licensed under the SIL Open Font License 1.1 (`fonts/OFL.txt`). gpt-tokenizer is MIT (`vendor/gpt-tokenizer-LICENSE.txt`).
+
+**Using TokenPulse in your own project?** If you share it or something built on it, keep the [NOTICE](https://github.com/aijacob/tokenpulse/blob/main/NOTICE) file with it, as the licence asks. A visible credit is optional and always welcome:
+
+```md
+[![Made with TokenPulse](https://img.shields.io/badge/made_with-TokenPulse-blue)](https://github.com/aijacob/tokenpulse)
+```
