@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
-const KEEP = ['manifest.json', '_locales', 'LICENSE', 'PRIVACY.md', 'src', 'icons', 'images', 'fonts', 'vendor'];
+const KEEP = ['manifest.json', '_locales', 'LICENSE', 'NOTICE', 'PRIVACY.md', 'src', 'icons', 'images', 'fonts', 'vendor'];
 const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'));
 const v = manifest.version;
 
@@ -26,6 +26,7 @@ function build(name, edit, extra = [], fix = (dir) => rmSync(join(dir, 'src/lib/
   for (const f of [...KEEP, ...extra]) cpSync(join(ROOT, f), join(dir, f), { recursive: true });
   // Opera's store accepts only files with known extensions.
   renameSync(join(dir, 'LICENSE'), join(dir, 'LICENSE.txt'));
+  renameSync(join(dir, 'NOTICE'), join(dir, 'NOTICE.txt'));
   fix(dir);
   const m = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
   edit(m);
@@ -63,6 +64,7 @@ const comp = join(DIST, 'tokenpulse-companion');
 mkdirSync(comp);
 cpSync(join(ROOT, 'companion'), join(comp, 'companion'), { recursive: true });
 cpSync(join(ROOT, 'LICENSE'), join(comp, 'LICENSE'));
+cpSync(join(ROOT, 'NOTICE'), join(comp, 'NOTICE'));
 execFileSync('zip', ['-qrX', join(DIST, 'tokenpulse-companion.zip'), '.'], { cwd: comp });
 rmSync(comp, { recursive: true });
 

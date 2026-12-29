@@ -6,7 +6,7 @@
   "author": { "name": "Athul Iyju Jacob", "email": "aijacob@oldport.ae", "url": "https://github.com/aijacob" },
   "homepage": "https://github.com/aijacob/tokenpulse",
   "repository": "https://github.com/aijacob/tokenpulse",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "keywords": ["usage", "limits", "tokens", "context", "monitoring", "handoff"],
   "types": "./types/index.d.ts",
   "userConfig": {

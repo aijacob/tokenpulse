@@ -48,7 +48,7 @@ Private by design
 • No account, server, analytics or tracking. Nothing is sent to the developer or anyone else.
 • Access only to the AI chat sites it supports. Turn off any you don't use in settings.
 • Message text is counted in memory and dropped. Only numbers and chat titles are kept, on your device.
-• Free and open source under the MIT licence. Supported sites and source code: https://github.com/aijacob/tokenpulse
+• Free and open source under the Apache 2.0 licence. Supported sites and source code: https://github.com/aijacob/tokenpulse
 
 TokenPulse is an independent project and is not affiliated with any AI company.
 ```

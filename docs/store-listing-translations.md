@@ -34,7 +34,7 @@ The long store description from [store-listing.md](store-listing.md), translated
 • بلا حساب ولا خادم ولا تحليلات ولا تتبّع. لا يُرسل شيء إلى المطوّر أو إلى أي أحد.
 • لا يصل إلا إلى مواقع محادثة الذكاء الاصطناعي التي يدعمها. أوقف ما لا تستخدمه من الإعدادات.
 • يُعدّ نص الرسائل في الذاكرة ثم يُحذف. لا تُحفظ إلا الأرقام وعناوين المحادثات، على جهازك.
-• مجاني ومفتوح المصدر بترخيص MIT. المواقع المدعومة والشيفرة المصدرية: https://github.com/aijacob/tokenpulse
+• مجاني ومفتوح المصدر بترخيص Apache 2.0. المواقع المدعومة والشيفرة المصدرية: https://github.com/aijacob/tokenpulse
 
 TokenPulse مشروع مستقل وغير تابع لأي شركة ذكاء اصطناعي.
 ```
@@ -71,7 +71,7 @@ Claude के लिए
 • कोई अकाउंट, सर्वर, एनालिटिक्स या ट्रैकिंग नहीं। डेवलपर या किसी और को कुछ नहीं भेजा जाता।
 • सिर्फ़ उन AI चैट साइटों तक पहुँच जिन्हें यह सपोर्ट करता है। जिन्हें आप इस्तेमाल नहीं करते उन्हें सेटिंग में बंद करें।
 • संदेश का टेक्स्ट मेमोरी में गिना जाता है और हटा दिया जाता है। सिर्फ़ संख्याएँ और चैट के शीर्षक आपके डिवाइस पर रखे जाते हैं।
-• MIT लाइसेंस के तहत मुफ़्त और ओपन सोर्स। समर्थित साइटें और सोर्स कोड: https://github.com/aijacob/tokenpulse
+• Apache 2.0 लाइसेंस के तहत मुफ़्त और ओपन सोर्स। समर्थित साइटें और सोर्स कोड: https://github.com/aijacob/tokenpulse
 
 TokenPulse एक स्वतंत्र प्रोजेक्ट है और किसी AI कंपनी से जुड़ा नहीं है।
 ```
@@ -108,7 +108,7 @@ Privado por diseño
 • Sin cuenta, servidor, analítica ni seguimiento. No se envía nada al desarrollador ni a nadie.
 • Acceso solo a los sitios de chat con IA compatibles. Desactiva en la configuración los que no uses.
 • El texto de los mensajes se cuenta en memoria y se descarta. Solo se guardan números y títulos de chats, en tu dispositivo.
-• Gratis y de código abierto con licencia MIT. Sitios compatibles y código fuente: https://github.com/aijacob/tokenpulse
+• Gratis y de código abierto con licencia Apache 2.0. Sitios compatibles y código fuente: https://github.com/aijacob/tokenpulse
 
 TokenPulse es un proyecto independiente y no está afiliado a ninguna empresa de IA.
 ```
@@ -145,7 +145,7 @@ Confidentiel par conception
 • Ni compte, ni serveur, ni analytique, ni pistage. Rien n'est envoyé au développeur ni à personne.
 • Accès uniquement aux sites de chat IA pris en charge. Désactivez dans les paramètres ceux que vous n'utilisez pas.
 • Le texte des messages est compté en mémoire puis effacé. Seuls les chiffres et les titres des chats sont conservés, sur votre appareil.
-• Gratuit et open source sous licence MIT. Sites pris en charge et code source : https://github.com/aijacob/tokenpulse
+• Gratuit et open source sous licence Apache 2.0. Sites pris en charge et code source : https://github.com/aijacob/tokenpulse
 
 TokenPulse est un projet indépendant, sans lien avec aucune entreprise d'IA.
 ```
@@ -182,7 +182,7 @@ Privat von Grund auf
 • Kein Konto, kein Server, keine Analyse, kein Tracking. Nichts wird an den Entwickler oder sonst jemanden gesendet.
 • Zugriff nur auf die unterstützten KI-Chatseiten. Schalte in den Einstellungen aus, was du nicht nutzt.
 • Nachrichtentext wird im Speicher gezählt und verworfen. Nur Zahlen und Chat-Titel werden gespeichert, auf deinem Gerät.
-• Kostenlos und Open Source unter der MIT-Lizenz. Unterstützte Seiten und Quellcode: https://github.com/aijacob/tokenpulse
+• Kostenlos und Open Source unter der Apache-2.0-Lizenz. Unterstützte Seiten und Quellcode: https://github.com/aijacob/tokenpulse
 
 TokenPulse ist ein unabhängiges Projekt und mit keinem KI-Unternehmen verbunden.
 ```
@@ -219,7 +219,7 @@ Privado por design
 • Sem conta, servidor, análises ou rastreamento. Nada é enviado ao desenvolvedor nem a ninguém.
 • Acesso só aos sites de chat com IA compatíveis. Desligue nas configurações os que você não usa.
 • O texto das mensagens é contado na memória e descartado. Só números e títulos de chats são guardados, no seu dispositivo.
-• Gratuito e de código aberto sob a licença MIT. Sites compatíveis e código-fonte: https://github.com/aijacob/tokenpulse
+• Gratuito e de código aberto sob a licença Apache 2.0. Sites compatíveis e código-fonte: https://github.com/aijacob/tokenpulse
 
 O TokenPulse é um projeto independente e não tem vínculo com nenhuma empresa de IA.
 ```
@@ -256,7 +256,7 @@ Claude 向け
 • アカウント、サーバー、分析、トラッキングは一切なし。開発者にも誰にも何も送信しません。
 • アクセスするのは対応する AI チャットサイトだけです。使わないものは設定でオフにできます。
 • メッセージの本文はメモリ上で数えたあと破棄します。保存するのは数値とチャットのタイトルだけで、端末内に保存されます。
-• MIT ライセンスの無料オープンソース。対応サイトとソースコード: https://github.com/aijacob/tokenpulse
+• Apache 2.0 ライセンスの無料オープンソース。対応サイトとソースコード: https://github.com/aijacob/tokenpulse
 
 TokenPulse は独立したプロジェクトであり、いかなる AI 企業とも提携していません。
 ```
@@ -293,7 +293,7 @@ Claude용
 • 계정, 서버, 분석, 추적이 없습니다. 개발자나 누구에게도 아무것도 보내지 않습니다.
 • 지원하는 AI 채팅 사이트에만 접근합니다. 쓰지 않는 사이트는 설정에서 끌 수 있습니다.
 • 메시지 텍스트는 메모리에서 센 뒤 버립니다. 숫자와 채팅 제목만 기기에 저장됩니다.
-• MIT 라이선스의 무료 오픈 소스. 지원 사이트와 소스 코드: https://github.com/aijacob/tokenpulse
+• Apache 2.0 라이선스의 무료 오픈 소스. 지원 사이트와 소스 코드: https://github.com/aijacob/tokenpulse
 
 TokenPulse는 독립 프로젝트이며 어떤 AI 회사와도 제휴하지 않았습니다.
 ```
@@ -330,7 +330,7 @@ TokenPulse 显示你已用掉多少 AI 聊天和编程助手的额度，按当�
 • 没有账户、服务器、分析或跟踪。不向开发者或任何人发送任何内容。
 • 只访问它支持的 AI 聊天网站。不用的可以在设置中关闭。
 • 消息文本在内存中计数后即丢弃。只在你的设备上保存数字和聊天标题。
-• 基于 MIT 许可证免费开源。支持的网站和源代码：https://github.com/aijacob/tokenpulse
+• 基于 Apache 2.0 许可证免费开源。支持的网站和源代码：https://github.com/aijacob/tokenpulse
 
 TokenPulse 是独立项目，与任何 AI 公司均无关联。
 ```
@@ -367,7 +367,7 @@ TokenPulse показывает, сколько вы израсходовали 
 • Без аккаунта, сервера, аналитики и отслеживания. Ничего не отправляется ни разработчику, ни кому-либо ещё.
 • Доступ только к поддерживаемым сайтам ИИ-чатов. Ненужные можно выключить в настройках.
 • Текст сообщений подсчитывается в памяти и удаляется. Хранятся только числа и названия чатов, на вашем устройстве.
-• Бесплатно и с открытым исходным кодом по лицензии MIT. Поддерживаемые сайты и исходный код: https://github.com/aijacob/tokenpulse
+• Бесплатно и с открытым исходным кодом по лицензии Apache 2.0. Поддерживаемые сайты и исходный код: https://github.com/aijacob/tokenpulse
 
 TokenPulse является независимым проектом и не связан ни с одной компанией в сфере ИИ.
 ```
@@ -404,7 +404,7 @@ Tasarımdan gizli
 • Hesap, sunucu, analiz ya da izleme yok. Geliştiriciye ya da başka birine hiçbir şey gönderilmez.
 • Yalnızca desteklediği yapay zekâ sohbet sitelerine erişir. Kullanmadıklarını ayarlardan kapat.
 • Mesaj metni bellekte sayılır ve silinir. Yalnızca sayılar ve sohbet başlıkları cihazında saklanır.
-• MIT lisansıyla ücretsiz ve açık kaynak. Desteklenen siteler ve kaynak kodu: https://github.com/aijacob/tokenpulse
+• Apache 2.0 lisansıyla ücretsiz ve açık kaynak. Desteklenen siteler ve kaynak kodu: https://github.com/aijacob/tokenpulse
 
 TokenPulse bağımsız bir projedir ve hiçbir yapay zekâ şirketiyle bağlantılı değildir.
 ```
@@ -441,7 +441,7 @@ Privat sejak dirancang
 • Tanpa akun, server, analitik, atau pelacakan. Tidak ada yang dikirim ke pengembang atau siapa pun.
 • Hanya mengakses situs chat AI yang didukung. Nonaktifkan yang tidak Anda pakai di pengaturan.
 • Teks pesan dihitung di memori lalu dibuang. Hanya angka dan judul chat yang disimpan, di perangkat Anda.
-• Gratis dan sumber terbuka dengan lisensi MIT. Situs yang didukung dan kode sumber: https://github.com/aijacob/tokenpulse
+• Gratis dan sumber terbuka dengan lisensi Apache 2.0. Situs yang didukung dan kode sumber: https://github.com/aijacob/tokenpulse
 
 TokenPulse adalah proyek independen dan tidak berafiliasi dengan perusahaan AI mana pun.
 ```
